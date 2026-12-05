@@ -9,13 +9,16 @@ import numpy as np
 from PIL import Image
 
 name, lat0, lon0, size = sys.argv[1], float(sys.argv[2]), float(sys.argv[3]), float(sys.argv[4])
+assert name.replace('-', '').replace('_', '').isalnum(), name          # 名字只作输出文件名：不允许路径分隔符等字符
 dem_px = int(sys.argv[5]) if len(sys.argv) > 5 else 768
 img_px = int(sys.argv[6]) if len(sys.argv) > 6 else 2048
 Z = int(sys.argv[7]) if len(sys.argv) > 7 else 11
 LAYER = sys.argv[8] if len(sys.argv) > 8 else 's2cloudless-2020_3857'
+assert LAYER.replace('-', '').replace('_', '').isalnum(), LAYER          # 图层名要拼进影像 URL 和缓存文件名：只允许字母数字-_（也就挡住了改主机/路径）
 CACHE = '/tmp/geodata/tiles'
 os.makedirs(CACHE, exist_ok=True)
-OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'src', 'lessons', 'data', 'terrain')
+REPO = os.path.realpath(os.path.join(os.path.dirname(__file__), '..', '..'))
+OUT = os.path.join(REPO, 'src', 'lessons', 'data', 'terrain')
 os.makedirs(OUT, exist_ok=True)
 SRC = {
     'dem': 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',
@@ -28,9 +31,15 @@ def tile_xy(lat, lon, z):          # Web 墨卡托：经纬度 → 第 z 级的�
     return (np.asarray(lon) + 180) / 360 * n, (1 - np.log(np.tan(r) + 1 / np.cos(r)) / np.pi) / 2 * n
 
 def fetch(kind, z, x, y):
-    fn = os.path.join(CACHE, f'{kind}{"_" + LAYER if kind == "img" else ""}_{z}_{x}_{y}')
+    assert kind in SRC, kind
+    z, x, y = int(z), int(x), int(y)          # 瓦片坐标必须是整数且落在本级范围内：路径和 URL 都由它拼，不允许意外值
+    assert 0 <= z <= 15 and 0 <= x < 2 ** z and 0 <= y < 2 ** z, (z, x, y)
+    fn = os.path.realpath(os.path.join(CACHE, f'{kind}{"_" + LAYER if kind == "img" else ""}_{z}_{x}_{y}'))
+    assert fn.startswith(os.path.realpath(CACHE) + os.sep), fn
     if not os.path.exists(fn):
-        req = urllib.request.Request(SRC[kind].format(z=z, x=x, y=y), headers={'User-Agent': 'livebook-terrain/1.0'})
+        url = SRC[kind].format(z=z, x=x, y=y)
+        assert url.startswith('https://'), url
+        req = urllib.request.Request(url, headers={'User-Agent': 'livebook-terrain/1.0'})
         with urllib.request.urlopen(req, timeout=60) as r: data = r.read()
         open(fn, 'wb').write(data)
     return Image.open(fn).convert('RGB')

@@ -28,3 +28,8 @@ public/offline.html
 public/offline.zip
 public/offline-*.html
 public/offline-*.zip
+
+# 本地代理与工具缓存
+.mimosa/
+.zcode/
+**/__pycache__/

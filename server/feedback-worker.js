@@ -22,6 +22,8 @@ export default {
       const images=form.getAll('images');
       if(images.length>6 || images.some(f=>typeof f==='string'|| !['image/png','image/jpeg','image/webp','image/gif'].includes(f.type)||f.size>10*1024*1024)||images.reduce((s,f)=>s+f.size,0)>MAX) return json({error:'最多 6 张图片，单张 10 MB、合计 20 MB 以内。'},400);
       async function api(path, init) {
+        // 请求路径只允许相对 API 段（BASE/TABLE 是固定配置、id 已按 UUID 校验过）：挡掉拼出绝对地址或路径穿越的可能
+        if(!/^[A-Za-z0-9][\w/.-]*(?:\?[A-Za-z0-9_=&-]+)?$/.test(path) || path.includes('..')) throw new Error('bad api path');
         const res=await fetch('https://open.feishu.cn/open-apis/'+path,{...init,signal:AbortSignal.timeout(45000)});
         const data=await res.json();if(!res.ok || data.code!==0) throw new Error('upstream:'+data.code);return data;
       }

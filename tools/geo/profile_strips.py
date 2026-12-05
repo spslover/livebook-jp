@@ -10,7 +10,8 @@ from PIL import Image
 Z = 7
 CACHE = '/tmp/geodata/tiles'
 os.makedirs(CACHE, exist_ok=True)
-OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'src', 'lessons', 'data', 'jieti.js')
+REPO = os.path.realpath(os.path.join(os.path.dirname(__file__), '..', '..'))
+OUT = os.path.join(REPO, 'src', 'lessons', 'data', 'jieti.js')
 URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
 
 def tile_xy(lat, lon, z):
@@ -19,9 +20,14 @@ def tile_xy(lat, lon, z):
     return (np.asarray(lon) + 180) / 360 * n, (1 - np.log(np.tan(r) + 1 / np.cos(r)) / np.pi) / 2 * n
 
 def fetch(z, x, y):
-    fn = os.path.join(CACHE, f'dem_{z}_{x}_{y}')
+    z, x, y = int(z), int(x), int(y)          # 瓦片坐标必须是整数且落在本级范围内：路径和 URL 都由它拼，不允许意外值
+    assert 0 <= z <= 12 and 0 <= x < 2 ** z and 0 <= y < 2 ** z, (z, x, y)
+    fn = os.path.realpath(os.path.join(CACHE, f'dem_{z}_{x}_{y}'))
+    assert fn.startswith(os.path.realpath(CACHE) + os.sep), fn
     if not os.path.exists(fn):
-        req = urllib.request.Request(URL.format(z=z, x=x, y=y), headers={'User-Agent': 'livebook-terrain/1.0'})
+        url = URL.format(z=z, x=x, y=y)
+        assert url.startswith('https://s3.amazonaws.com/elevation-tiles-prod/'), url          # 只取这一固定源
+        req = urllib.request.Request(url, headers={'User-Agent': 'livebook-terrain/1.0'})
         with urllib.request.urlopen(req, timeout=60) as r: open(fn, 'wb').write(r.read())
     return Image.open(fn).convert('RGB')
 
@@ -72,5 +78,6 @@ for key, L in LINES.items():
     out[key] = dict(L, na=na, nc=NC, width=WIDTH, km=round(km, 1), h=[int(round(v / 10) * 10) for v in H.flatten()])
     f = H[0]
     print(key, na, 'km', round(km), 'front max', int(f.max()), 'at', round(float(along[f.argmax()]), 2), 'min', int(f.min()))
+assert os.path.realpath(OUT).startswith(REPO + os.sep), OUT          # 输出只落仓库内
 open(OUT, 'w').write('// tools/geo/profile_strips.py 生成，不要手改。三条地形剖面带：每条 nc 行 × na 列（第 0 行就是线上那一行），高程米（海里 0）。\nexport default ' + json.dumps(out, separators=(',', ':')) + ';\n')
 print('->', OUT, os.path.getsize(OUT) // 1024, 'KB')
