@@ -141,6 +141,7 @@
 | 药匙 / 试管夹 | medicine spoon / test-tube holder |
 | 滴定管 / 滴管 | burette / dropper |
 | 铁架台 | iron stand |
+| 品红 | fuchsin |
 
 ## 数学
 

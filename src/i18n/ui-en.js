@@ -49,6 +49,7 @@ export default {
   '怎么操作（说明）': 'How to operate (help)',
   '去看结论 →': 'See the conclusion →',
   '对照课本原文 →': 'Compare with the textbook →',
+  '对照课本原文': 'Conclusion in the textbook',
   '课本上的结论': 'Conclusion from the textbook',
   '🔒 先动手看看': '🔒 Try it first',
   '🔒 做完实验再掀开': '🔒 Finish the experiment, then lift',

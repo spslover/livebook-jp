@@ -6,8 +6,10 @@ import { pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const KEYS = path.join(root, 'i18n', 'keys');
-const DATA = path.join(root, 'src', 'i18n', process.argv[3] === 'en' ? 'data-en' : 'data');
-const only = process.argv[2];
+// `check <批次> en` 查单个英文批次；`check en`（只有一个参数）= 英文全量；默认日文链
+let only = process.argv[2], langArg = process.argv[3];
+if (only === 'en' && !langArg) { langArg = 'en'; only = undefined; }
+const DATA = path.join(root, 'src', 'i18n', langArg === 'en' ? 'data-en' : 'data');
 
 const batches = fs.readdirSync(KEYS).filter((f) => f.endsWith('.json') && !f.endsWith('.frag.json') && f !== 'manifest.json').map((f) => f.replace(/\.json$/, ''));
 const TAGS = ['b', 'i', 'em', 'strong', 'sub', 'sup', 'small', 'span', 'u', 'br/'];
