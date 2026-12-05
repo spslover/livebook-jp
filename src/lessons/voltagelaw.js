@@ -1,6 +1,7 @@
 // 图16.2-2 / 16.2-4 探究串、并联电路中电压的规律。同一个电路，把电压表依次并联到不同的两点；换不同规格的小灯泡再测。
 // 串联：A 在 L₁ 左端，B 在 L₁、L₂ 之间，C 在 L₂ 右端，测 U_AB、U_BC、U_AC。并联：测 L₁、L₂ 两端和电源两端的电压。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { seg, buttons, goals, note, table } from './kit/ui.js';
 import { Circuit, battery, switchPart, lampPart, meterPart } from './kit/circuit.js';
 import { Bench, nets, voltageOf } from './kit/bench.js';
@@ -155,7 +156,7 @@ export default {
         ui.controls.append(qb.el);
         W = { ask: (q, opts, right, hint, ok) => {
           const sh = opts.slice().sort(() => Math.random() - 0.5);
-          qb.btns.forEach((b, j) => { b.innerHTML = sh[j]; b.onclick = () => { if (sh[j] !== right) return ui.status(hint); qb.el.hidden = true; ok(); }; });
+          qb.btns.forEach((b, j) => { b.innerHTML = tHTML(sh[j]); b.onclick = () => { if (sh[j] !== right) return ui.status(hint); qb.el.hidden = true; ok(); }; });
           qb.el.hidden = false; ui.status(q);
         }, drop: () => { if (!qb.el.hidden) { qb.el.hidden = true; back(); } }, status: (m) => ui.status(m), goal: goals(ui, [['series', '串联：用两种规格的灯，各测 A、B、C 三点间的电压'], ['parallel', '并联：用两种规格的灯，各测 L₁、L₂ 和电源两端的电压']]) };
         build();

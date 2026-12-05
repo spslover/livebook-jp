@@ -1,12 +1,13 @@
 // 实验面板：① 预测 → ② 实验 → ③ 结论（掀开纸片看答案，盖章）。
 // 面板只管流程和样式，具体的控件、数据表由各个实验自己往里填。
 import { T, tHTML, tNode } from '../i18n/i18n.js';
+import { getLocal, setLocal, removeLocal, getLocalJson } from './storage.js';
 
 const STAMP_KEY = 'livebook.stamps';
 export const stamps = {
-  all() { try { return JSON.parse(localStorage.getItem(STAMP_KEY)) || {}; } catch { return {}; } },
+  all() { return getLocalJson(STAMP_KEY, {}); },
   has(id) { return !!this.all()[id]; },
-  give(id) { const s = this.all(); s[id] = Date.now(); localStorage.setItem(STAMP_KEY, JSON.stringify(s)); dispatchEvent(new CustomEvent('stamp')); },
+  give(id) { const s = this.all(); s[id] = Date.now(); setLocal(STAMP_KEY, JSON.stringify(s)); dispatchEvent(new CustomEvent('stamp')); },
 };
 
 export function h(tag, attrs = {}, ...kids) {
@@ -14,7 +15,7 @@ export function h(tag, attrs = {}, ...kids) {
   for (const [k, v] of Object.entries(attrs)) {
     if (k === 'class') el.className = v;
     else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-    else if (k === 'html') el.innerHTML = tHTML(v);
+    else if (k === 'html') { el.innerHTML = tHTML(v); for (const a of el.querySelectorAll('a[target="_blank"]')) a.rel = 'noopener noreferrer'; }
     else if (k === 'title' || k === 'aria-label' || k === 'placeholder') el.setAttribute(k, T(v));
     else if (v !== false && v != null) el.setAttribute(k, v === true ? '' : v);
   }
@@ -70,6 +71,7 @@ export class Panel {
     this.prediction = null;
     this.observation = undefined;
     this.unlocked = false;
+    this._lastNeed = '';
     if (def.index) {          // 目录类的页（地球目录）：只有标题、一句介绍、一块控件区；没有“动手→对照课本原文”的步骤，也不盖章
       this.explore = true; this.statusEl = h('p', { class: 'status' }); this.controlsEl = h('div'); this.dataEl = h('div'); this.nowEl = h('div', { class: 'now' }, this.statusEl);
       el.append(h('div', { class: 'p-head' }, h('div', { class: 'p-fig' }, T(def.fig)), h('h2', { class: 'p-title' }, def.title), h('div', { class: 'p-acts' }, h('button', { class: 'p-close', onclick: () => onClose() }, T(closeText)))),
@@ -91,10 +93,10 @@ export class Panel {
     this.opts = opts;
     this.goBtn = h('button', { class: 'go ghost', onclick: () => this.go(1) }, T('不猜了，直接动手 →'));     // 预测是选做的：不猜也能做实验、看结论
     const s1 = explore
-      ? h('div', { class: 'p-step' }, h('div', { class: 'bar-title' }, T('想一想')), this.askP = h('p', { class: 'q ask', html: tHTML(p.q) }), h('button', { class: 'go', onclick: () => this.go(1) }, T('开始动手 →')))
+      ? h('div', { class: 'p-step' }, h('div', { class: 'bar-title' }, T('想一想')), this.askP = h('p', { class: 'q ask', html: p.q }), h('button', { class: 'go', onclick: () => this.go(1) }, T('开始动手 →')))
       : h('div', { class: 'p-step' },
         h('div', { class: 'bar-title' }, T('想一想')),
-        h('p', { class: 'q', html: tHTML(p.q + (p.hint ? `<small>${p.hint}</small>` : '')) }),
+        h('p', { class: 'q', html: p.q + (p.hint ? `<small>${p.hint}</small>` : '') }),
         opts, this.goBtn,
         h('p', { class: 'note' }, T('先猜一猜再做，印象更深；不想猜也可以直接动手。')));
 
@@ -108,7 +110,7 @@ export class Panel {
     this.dataEl = h('div');
     this.needEl = h('p', { class: 'progress-need' });
     this.toProve = h('button', { class: 'go', disabled: true, onclick: () => this.go(2) }, explore ? T('对照课本原文 →') : T('去看结论 →'));
-    this.askMini = explore ? h('p', { class: 'ask-mini', html: tHTML(p.q) }) : null;          // 探索模式：动手那一页顶上留一行开头的问题（动手时还看得见在回答什么）
+    this.askMini = explore ? h('p', { class: 'ask-mini', html: p.q }) : null;          // 探索模式：动手那一页顶上留一行开头的问题（动手时还看得见在回答什么）
     // 探索模式也可以先猜一下（活页写了 guess：选项和答案）：选做，不拦着动手；做完了告诉他猜得对不对
     this.guessIdx = null;
     // 猜只算第一次：点了就记下、不能再改（看到答案以后再改的不能叫“先猜”）；“全部重来”（relock）才重新猜
@@ -126,7 +128,7 @@ export class Panel {
     // ③ 结论
     const c = def.conclusion;
     this.verdictEl = h('p', { class: 'verdict' });
-    this.sealEl = h('div', { class: 'seal-stamp' }, T(def.stampText) || '観察');
+    this.sealEl = h('div', { class: 'seal-stamp' }, T(def.stampText || '观察'));
     const answer = h('div', { class: 'answer' },
       this.verdictEl,
       // 课本原文：标了在书页上的位置，就直接截取那一块书页（最忠实）；否则用文字
@@ -159,9 +161,11 @@ export class Panel {
     this.go(0);
     this.need(def.need || '');
     // 上次的记录：只读地放在数据区下面；盖过章的可以直接掀开结论
-    const prev = JSON.parse(localStorage.getItem(`livebook.record.${def.id}`) || 'null');
-    if (prev && (prev.html || prev.chart)) {
-      const box = h('details', { class: 'prev-record' }, h('summary', {}, `${T('上次的记录（')}${new Date(prev.t).toLocaleDateString('zh-CN')}）`), h('div', { html: prev.html }), prev.chart ? h('img', { src: prev.chart, style: 'width:100%' }) : null);
+    const prev = getLocalJson(`livebook.record.${def.id}`);
+    const safeChart = typeof prev?.chart === 'string' && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(prev.chart) ? prev.chart : null;
+    const prevTables = Array.isArray(prev?.tables) ? prev.tables : [];
+    if (prev && (prevTables.length || safeChart)) {
+      const box = h('details', { class: 'prev-record' }, h('summary', {}, `${T('上次的记录（')}${new Date(prev.t).toLocaleDateString('zh-CN')}）`), ...prevTables.map(renderSavedTable), safeChart ? h('img', { src: safeChart, style: 'width:100%' }) : null);
       this.dataEl.after(box);
     }
     if (stamps.has(def.id)) setTimeout(() => this.unlock(true), 0);     // 以前做完过：结论可以直接看，但这一次的进度照常显示
@@ -171,8 +175,8 @@ export class Panel {
       controls: this.controlsEl,
       notes: this.notesEl,
       data: this.dataEl,
-      status: (msg) => { this.statusEl.innerHTML = msg || ''; },
-      ask: (html) => { if (this.askP) this.askP.innerHTML = html; if (this.askMini) this.askMini.innerHTML = html; },          // 换了情境（从地球上别的地方进来）：开头的问题跟着换
+      status: (msg) => { this.statusEl.innerHTML = msg ? tHTML(msg) : ''; },
+      ask: (html) => { const out = html ? tHTML(html) : ''; if (this.askP) this.askP.innerHTML = out; if (this.askMini) this.askMini.innerHTML = out; },          // 换了情境（从地球上别的地方进来）：开头的问题跟着换
       need: (msg) => this.need(msg),
       unlock: () => this.unlock(),
       relock: (o) => this.relock(o),
@@ -218,7 +222,7 @@ export class Panel {
     this.goBtn.classList.remove('ghost');
     this.goBtn.textContent = T('动手试一试 →');
     this.tabs[0].classList.remove('skip'); this.tabs[0].classList.add('done');
-    localStorage.setItem(`livebook.pick.${this.def.id}`, String(i));
+    setLocal(`livebook.pick.${this.def.id}`, String(i));
   }
 
   /**
@@ -236,20 +240,21 @@ export class Panel {
   }
 
   need(msg) {
+    this._lastNeed = msg || '';
     // 已经完成过（盖了章、结论能掀开），但这一次又重做了：照样告诉学生这次还差什么
-    if (this.unlocked) { this.needEl.innerHTML = msg ? T('之前已经做完（可以看结论）。这一次') + tHTML(msg) : ''; return; }
+    if (this.unlocked) { this.needEl.innerHTML = msg ? tHTML('之前已经做完（可以看结论）。这一次' + msg) : ''; return; }
     this.needEl.innerHTML = msg ? tHTML(msg) : '';
     this.flapFront.querySelector('small').innerHTML = msg ? tHTML(msg) : '';
   }
 
   unlock(fromHistory = false) {
-    if (this.unlocked) { this.needEl.innerHTML = this.explore ? T('可以对照课本原文了。') : T('实验做完了，可以去看结论。'); return; }
-    const pending = fromHistory ? this.needEl.textContent : '';
+    if (this.unlocked) { this.needEl.innerHTML = this.explore ? tHTML('可以对照课本原文了。') : tHTML('实验做完了，可以去看结论。'); return; }
+    const pending = fromHistory ? this._lastNeed : '';
     this.unlocked = true;
     this.flap.classList.remove('locked');
     this.flapFront.querySelector('span').textContent = T('掀开看结论');
     this.flapFront.querySelector('small').textContent = T('点一下纸片');
-    this.needEl.innerHTML = pending ? T('之前已经做完（可以看结论）。这一次') + tHTML(pending) : this.explore ? T('可以对照课本原文了。') + this._guessHTML() : T('实验做完了，可以去看结论。');
+    this.needEl.innerHTML = pending ? tHTML('之前已经做完（可以看结论）。这一次' + pending) : this.explore ? tHTML('可以对照课本原文了。') + this._guessHTML() : tHTML('实验做完了，可以去看结论。');
     this.toProve.disabled = false;
     if (!fromHistory) this.tabs[1].classList.add('done');
   }
@@ -267,7 +272,7 @@ export class Panel {
       [...this.opts.children].forEach((b) => b.classList.remove('picked')); this.opts.classList.remove('locked');
       this.goBtn.classList.add('ghost'); this.goBtn.textContent = T('不猜了，直接动手 →');
       this.tabs?.[0]?.classList.remove('done', 'skip');
-      localStorage.removeItem(`livebook.pick.${this.def.id}`);
+      removeLocal(`livebook.pick.${this.def.id}`);
     }
     this.tabs?.[1]?.classList.remove('done');
     clearTimeout(this._sealT); this.tabs?.[2]?.classList.remove('done'); this.sealEl?.classList.remove('on');          // 这一轮的结论也回到没掀开的样子（以前盖过的章、书架上的记录不动）
@@ -291,18 +296,18 @@ export class Panel {
     const v = this.verdictEl;
     // 预测模式：这次没猜就回看上次的预测（以前做过的直接掀结论时）；探索模式没有 predict，不读旧的预测记录
     const p = this.explore ? null : this.def.predict;
-    const last = p && this.observation === undefined ? localStorage.getItem(`livebook.pick.${this.def.id}`) : null;
+    const last = p && this.observation === undefined ? getLocal(`livebook.pick.${this.def.id}`) : null;
     const mine = p ? this.prediction ?? (last != null && p.options[+last] != null ? +last : null) : null;
     const who = this.prediction == null ? T('上次你的预测') : T('你的预测');
     // 猜是可选的，不判对错：只把猜的和实际的并排放（QUALITY 二.5）
     if (this.explore) { v.className = 'verdict'; v.innerHTML = this._guessHTML(); }          // 探索模式：先猜了就把猜的和实际的并排放；没猜不说“这次没有先预测”
     else if (this.observation !== undefined) {
-      const entry = (title, text) => h('span', {}, h('b', {}, title), h('span', {}, text));
+      const entry = (title, text) => h('span', {}, h('b', {}, title), h('span', { html: text }));
       v.className = 'verdict comparison';
-      v.replaceChildren(entry(T('你的预测'), mine == null ? T('这次没有先预测。') : tHTML(p.options[mine])),
-        entry(T('实验里看到的'), this.observation ? tHTML(this.observation) : T('本轮尚未完成比较。')));
+      v.replaceChildren(entry(T('你的预测'), mine == null ? '这次没有先预测。' : p.options[mine]),
+        entry(T('实验里看到的'), this.observation || '本轮尚未完成比较。'));
     }
-    else if (mine == null) { v.className = 'verdict'; v.innerHTML = T('这次没有先预测。对照实验看看课本的结论。'); }
+    else if (mine == null) { v.className = 'verdict'; v.innerHTML = tHTML('这次没有先预测。对照实验看看课本的结论。'); }
     else { v.className = 'verdict'; v.innerHTML = `${who}：“${tHTML(p.options[mine])}”　　${T('实验里看到的')}：“${tHTML(p.options[p.answer])}”`; }
   }
 
@@ -323,9 +328,11 @@ export class Panel {
     const rows = this.dataEl?.querySelectorAll('tbody tr').length || 0;
     const chart = this.dataEl?.querySelector('canvas');
     if (!rows) return;            // 没有新数据（比如只是重新猜了一次）：不覆盖上次有数据的记录
-    const html = this.dataEl.cloneNode(true);
-    html.querySelectorAll('canvas').forEach((c) => c.remove());
-    localStorage.setItem(`livebook.record.${this.def.id}`, JSON.stringify({ t: Date.now(), pick: this.prediction, html: rows ? html.innerHTML : '', chart: chart && rows ? small(chart) : null }));
+    const tables = [...this.dataEl.querySelectorAll('table')].map((tbl) => ({
+      head: [...tbl.querySelectorAll('thead th')].map((th) => th.textContent || ''),
+      rows: [...tbl.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map((td) => td.textContent || '')),
+    }));
+    setLocal(`livebook.record.${this.def.id}`, JSON.stringify({ t: Date.now(), pick: this.prediction, tables, chart: chart ? small(chart) : null }));
   }
 
   close() {
@@ -336,8 +343,37 @@ export class Panel {
   }
 }
 
+function renderSavedTable(tbl) {
+  const table = document.createElement('table');
+  table.className = 'data';
+  if (Array.isArray(tbl?.head) && tbl.head.length) {
+    const thead = document.createElement('thead');
+    const tr = document.createElement('tr');
+    for (const hText of tbl.head) {
+      const th = document.createElement('th');
+      th.textContent = String(hText ?? '');
+      tr.append(th);
+    }
+    thead.append(tr);
+    table.append(thead);
+  }
+  const tbody = document.createElement('tbody');
+  for (const row of tbl?.rows || []) {
+    const tr = document.createElement('tr');
+    for (const cell of row || []) {
+      const td = document.createElement('td');
+      td.textContent = String(cell ?? '');
+      tr.append(td);
+    }
+    tbody.append(tr);
+  }
+  table.append(tbody);
+  return table;
+}
+
 // 存档用的缩小图（图表画布是 4 倍分辨率，存进 localStorage 太大）
 function small(c) {
+  if (!c || !c.width || !c.height) return null;
   const o = document.createElement('canvas');
   o.width = 680; o.height = Math.round((c.height * 680) / c.width);
   o.getContext('2d').drawImage(c, 0, 0, o.width, o.height);

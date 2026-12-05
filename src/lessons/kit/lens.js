@@ -7,6 +7,7 @@
 //   pointer.move 里调用 lens.move(ray, e)；拖东西的时候调用 lens.hide()；每帧 lens.update(dt)
 // 分子种类：CO2 O2 N2 H2O H2CO3。原子颜色：碳 深灰（和二氧化碳的深灰点一致）、氧 红、氢 白、氮 蓝。
 import { h } from '../../ui/Panel.js';
+import { tHTML } from '../../i18n/i18n.js';
 
 const EL = { C: ['#3d4350', 7.2], O: ['#e0483a', 6.4], H: ['#f7f6f1', 4.2], N: ['#4a78d8', 6.6] };
 // 每种分子的原子：[元素, x, y]（单位：像素，分子自己的坐标；画的时候再转）
@@ -28,7 +29,7 @@ export function microLens({ probe, size = R, n = N, delay = 0.25 } = {}) {
   document.body.append(el);
   const g = cv.getContext('2d'); g.scale(2, 2);
   const mols = Array.from({ length: n }, () => ({ k: 'N2', x: (Math.random() - 0.5) * size * 1.4, y: (Math.random() - 0.5) * size * 1.4, vx: 0, vy: 0, a: Math.random() * 6.28, va: 0, fade: 1 }));
-  let cur = null, hoverT = 0, shown = 0, at = [0, 0], hidden = false;
+  let cur = null, hoverT = 0, shown = 0, at = [0, 0], hidden = false, lastCap = '';
   let count = GAS;
   const pickKinds = (mix) => {
     // 按比例分配分子种类：只改需要改的那几个（其余保持原来的种类，画面不乱跳）
@@ -87,7 +88,8 @@ export function microLens({ probe, size = R, n = N, delay = 0.25 } = {}) {
         pickKinds(cur.mix);
         const parts = Object.entries(cur.mix).filter(([k, v]) => MOL[k] && v > 0.005).sort((a, b) => b[1] - a[1]);
         const air = (cur.mix.N2 || 0) + (cur.mix.O2 || 0);
-        cap.innerHTML = `<b>${cur.note || '这里'}</b>　` + (cur.text || parts.map(([k, v]) => `${NAME[k]} ${Math.round(v * 100)}%`).join(' · ')) + (air > 0.05 && !cur.text ? '' : '');
+        const nextCap = `<b>${cur.note || '这里'}</b>　` + (cur.text || parts.map(([k, v]) => `${NAME[k]} ${Math.round(v * 100)}%`).join(' · ')) + (air > 0.05 && !cur.text ? '' : '');
+        if (nextCap !== lastCap) { cap.innerHTML = tHTML(nextCap); lastCap = nextCap; }
       }
       // 分子之间互相推开（不重叠）
       const live = mols.slice(0, count), minD = 30;

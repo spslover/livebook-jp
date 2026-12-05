@@ -13,6 +13,7 @@
 //   ctx.view.paper（底座颜色，null = 透明的液体底）、ctx.view.film（液体层厚度，Å）
 import * as THREE from 'three';
 import { h } from '../../ui/Panel.js';
+import { tHTML } from '../../i18n/i18n.js';
 
 // 元素：颜色、画出来的半径（Å，大致按共价 / 离子半径缩小）
 const EL = {
@@ -396,7 +397,7 @@ export function microWorld({ mode = 'holo', place = null, scene = litmusScene() 
   };
 
   // ================= 状态 =================
-  let st = {}, openK = 0, opening = false, anchor = null, lastEq = '';
+  let st = {}, openK = 0, opening = false, anchor = null, lastEq = '', lastCap = '';
   let yaw = 0.25, pitch = 0.32, dist = 15.5, dragging = null;
   const look = new THREE.Vector3(0, 2.4, 0), focusAt = new THREE.Vector3(0, 2.4, 0); let zoom = 0;
   const reset = () => {
@@ -471,7 +472,8 @@ export function microWorld({ mode = 'holo', place = null, scene = litmusScene() 
     const T = scene.text(ctx, st);
     if (T.eq !== lastEq) { eq.innerHTML = T.eq; lastEq = T.eq; }
     eq.classList.toggle('on', events.length > 0 || !!T.on);
-    cap.innerHTML = T.cap;
+    const nextCap = T.cap || '';
+    if (nextCap !== lastCap) { cap.innerHTML = tHTML(nextCap); lastCap = nextCap; }
   };
 
   // ================= 视窗的位置、打开 / 关上的动画 =================

@@ -2,6 +2,7 @@
 // 桌上把测试仪“拆开”：外壳立在后面（吹嘴、显示屏），里面的电路摊在前面，另外接了电流表和电压表。
 // 气敏电阻：R₁ = 25 Ω / (1 + 25·c)（c 为呼气中酒精浓度，mg/L）——浓度越大电阻越小。显示屏按 R₀ 两端的电压反算浓度。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { seg, buttons, goals, note, table, readout } from './kit/ui.js';
 import { Circuit, battery, meterPart, resistorPart } from './kit/circuit.js';
 import { Bench, nets } from './kit/bench.js';
@@ -154,7 +155,7 @@ export default {
         ui.data.append(tb.el);
         W = { hideQ: () => { qb.el.hidden = true; }, ask: (q, opts, right, hint, ok) => {
           const sh = [...new Set(opts)].sort(() => Math.random() - 0.5);
-          qb.btns.forEach((b, j) => { b.hidden = j >= sh.length; if (b.hidden) return; b.innerHTML = sh[j]; b.onclick = () => { if (sh[j] !== right) return ui.status(hint); qb.el.hidden = true; ok(); }; });
+          qb.btns.forEach((b, j) => { b.hidden = j >= sh.length; if (b.hidden) return; b.innerHTML = tHTML(sh[j]); b.onclick = () => { if (sh[j] !== right) return ui.status(hint); qb.el.hidden = true; ok(); }; });
           qb.el.hidden = false; ui.status(q);
         }, out, status: (m) => ui.status(m), goal: goals(ui, [['clean', '测一个没有饮酒的人'], ['alc', '测饮过酒的人，看 R₀ 两端的电压怎样变'], ['r1', '把电压表接到 R₁ 两端，算出两种情况下 R₁ 的电阻']]) };
         build();

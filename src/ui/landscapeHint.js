@@ -1,4 +1,5 @@
 import { h } from './Panel.js';
+import { T } from '../i18n/i18n.js';
 import { viewport } from './viewport.js';
 
 // 两个方向共用同一张学案和同一只烧杯。预先反转横版内容，手机转过去时文字就正了。
@@ -44,7 +45,7 @@ export function landscapeHint() {
         await screen.orientation.lock('landscape');
       } catch {
         if (entered && document.fullscreenElement) await document.exitFullscreen().catch(() => {});
-        message.textContent = '请手动把手机横过来';
+        message.textContent = T('请手动把手机横过来');
       }
     } }, '切换横屏'));
   }

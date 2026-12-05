@@ -6,6 +6,7 @@
 //   换了一朵花：rv.reset({ ... })（不播动画，直接摆成这朵花现在的样子）
 // 碳酸分子的个数跟着 acid 走（acid = 1 时 MAX_ACID 个）；真实里是亿万个，这里每个代表很多个（示意）。
 import { h } from '../../ui/Panel.js';
+import { tHTML } from '../../i18n/i18n.js';
 
 const EL = { C: ['#3d4350', 6.6], O: ['#e0483a', 6], H: ['#f7f6f1', 3.9] };
 // 分子模板：atoms [元素, x, y]；bonds [i, j, 几键]
@@ -32,7 +33,7 @@ export function reactView() {
   const el = h('div', { class: 'rx-view' }, cv, eq, cap);
   const g = cv.getContext('2d'); g.scale(2, 2);
   let st = { gas: 'air', wet: 0, acid: 0, paper: '#8b5fb0' };
-  let mols = [], events = [], flash = 0, dir = 1, lastEq = '';
+  let mols = [], events = [], flash = 0, dir = 1, lastEq = '', lastCap = '';
   const rnd = (a, b) => a + Math.random() * (b - a);
   const mk = (k, x, y, extra = {}) => ({ k, x, y, a: rnd(-0.4, 0.4), vx: 0, vy: 0, va: 0, alpha: 1, busy: false, ...extra });
   const count = (k, f = (m) => !m.leaving) => mols.filter((m) => m.k === k && f(m)).length;
@@ -127,11 +128,12 @@ export function reactView() {
     if (eqHtml !== lastEq) { eq.innerHTML = eqHtml; lastEq = eqHtml; }
     eq.style.opacity = (0.45 + 0.55 * Math.max(flash, events.length ? 1 : 0)).toFixed(2);
     const nAc = count('H2CO3');
-    cap.innerHTML = events.length
+    const capHtml = events.length
       ? (dir > 0 ? '二氧化碳分子碰上水分子，<b>连成一个碳酸分子</b>　原子：C 1、O 3、H 2，反应前后一样多' : '碳酸分子不稳定，<b>拆开了</b>：二氧化碳跑掉，水留下')
       : st.wet < 0.05 && st.gas === 'CO2' ? '纸是干的：二氧化碳碰上去，<b>没有水，不反应</b>'
       : st.wet >= 0.05 && st.gas !== 'CO2' && nAc === 0 ? '纸上有水，可是<b>没有二氧化碳</b>：不反应'
       : nAc ? `纸上的水里有 <b>${nAc}</b> 个碳酸分子（每个代表很多个）——石蕊遇酸变红` : '纸是干的，周围是空气';
+    if (capHtml !== lastCap) { cap.innerHTML = tHTML(capHtml); lastCap = capHtml; }
   };
 
   const drawMol = (m, atomsAt, bonds, bondAlpha = 1) => {

@@ -11,6 +11,7 @@
 //   循环图上一颗红点沿着正在发生的那根箭头走，和地块里的石头同步。随时可以暂停（走完当前这一步就停），停下后点任意一步就换成自己挑。
 // 数据：kit/rock.js（tools/geo/rock_check.mjs 核对课本说法）。教学示意：竖直方向压缩了；各个过程的时间尺度差别很大，动画不按真实时间比例。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { buttons, note } from './kit/ui.js';
 import { canvasTex } from './kit/props.js';
 import { rockTextures, ROCK as ROCKS } from './kit/strata.js';
@@ -330,7 +331,7 @@ export default {
     const renderChoices = () => {
       if (!W) return;
       const list = nexts(S.id), r = ROCK[S.id];
-      W.now.innerHTML = `现在它是 <b>${r.name}</b>（${KIND[r.kind]}）${r.sub ? `<br><small>${r.sub}</small>` : ''}`;
+      W.now.innerHTML = tHTML(`现在它是 <b>${r.name}</b>（${KIND[r.kind]}）${r.sub ? `<br><small>${r.sub}</small>` : ''}`);
       W.choices.replaceChildren(...list.map((n) => { return h('button', { class: 'go ghost choice', onclick: () => { if (S.anim) return; if (S.auto) stopAuto(); stepTo(n); } }, n.proc); }));          // 自动演示暂停时点一步：换成自己挑
     };
 

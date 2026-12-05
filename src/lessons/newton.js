@@ -1,6 +1,7 @@
 // 图8.1-2 阻力对物体运动的影响：小车从同一斜面顶端由静止滑下，在不同表面上滑行。
 // 物理：斜面上 a = g(sinα − μ₀cosα)，水平面上 a = −μg，逐步积分；时间放慢一半便于观察。
 import { h } from '../ui/Panel.js';
+import { tHTML } from '../i18n/i18n.js';
 
 const G = 9.8;
 const ALPHA = (22 * Math.PI) / 180;
@@ -366,7 +367,7 @@ export default {
 
         listeners.surface = () => segBtns.forEach((b, i) => {
           b.classList.toggle('on', SURFACES[i] === S.surface);
-          b.innerHTML = SURFACES[i].name + (S.runs[SURFACES[i].id] != null ? '<span class="tick">✓</span>' : '');
+          b.innerHTML = tHTML(SURFACES[i].name) + (S.runs[SURFACES[i].id] != null ? '<span class="tick">✓</span>' : '');
         });
         listeners.state = () => {
           relBtn.textContent = S.phase === 'run' ? '滑行中…' : S.phase === 'ready' ? '▶ 松手，让小车滑下' : '▶ 再滑一次';

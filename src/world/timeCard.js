@@ -3,7 +3,9 @@
 // 再用几根金线画“在这座城看天空”：今天太阳从哪升起、正午多高、从哪落下，现在在哪（地球、铜版、这条天空是同一个时刻）。
 // 时间都按北京时间；日出日落也是北京时间（乌鲁木齐的太阳比北京晚两个多小时出来，就看得见）。不计大气折射，和课本算昼长的办法一样。
 import { h } from '../ui/Panel.js';
+import { T } from '../i18n/i18n.js';
 import { subsolar } from '../live/WorldEarth.js';
+import { getLocal, setLocal } from '../ui/storage.js';
 
 const D2R = Math.PI / 180;
 export const CITIES = [
@@ -34,7 +36,7 @@ const latText = (lat) => `${Math.abs(lat).toFixed(1)}°${lat >= 0 ? 'N' : 'S'}`;
 
 export function timeCard({ earth }) {
   let live = true, sim = Date.now();
-  let city = CITIES.find((c) => c.name === localStorage.getItem(KEY)) || CITIES[0];
+  let city = CITIES.find((c) => c.name === getLocal(KEY)) || CITIES[0];
   const listeners = new Set();
   let decYear = null, decs = null;          // 这一年每天正午的直射点纬度（拖太阳换季节时，按它找日子）
 
@@ -43,7 +45,7 @@ export function timeCard({ earth }) {
   const sub = h('span', { class: 'gn-sub' });
   const pick = h('button', { class: 'gn-pick', onclick: (e) => { e.stopPropagation(); list.hidden = !list.hidden; } });
   const here = h('span');
-  const list = h('div', { class: 'gn-list', hidden: true }, ...CITIES.map((c) => h('button', { onclick: () => { city = c; localStorage.setItem(KEY, c.name); list.hidden = true; apply(); } }, c.name)));
+  const list = h('div', { class: 'gn-list', hidden: true }, ...CITIES.map((c) => h('button', { onclick: () => { city = c; setLocal(KEY, c.name); list.hidden = true; apply(); } }, c.name)));
   addEventListener('pointerdown', (e) => { if (!list.hidden && !list.contains(e.target) && e.target !== pick) list.hidden = true; });
   const sky = h('canvas', { class: 'gn-sky', width: 260, height: 88 });
   const el = h('div', { class: 'geo-now' },
@@ -63,12 +65,12 @@ export function timeCard({ earth }) {
     const key = `${Math.floor(sim / 60000)}|${city.name}`;
     if (key !== last) {
       last = key;
-      day.textContent = `${b.getUTCMonth() + 1} 月 ${b.getUTCDate()} 日`;
-      clock.textContent = `北京时间 ${pad(b.getUTCHours())}:${pad(b.getUTCMinutes())}`;
-      sub.textContent = `太阳直射 ${latText(s.lat)}`;
-      pick.textContent = city.name;
+      day.textContent = `${b.getUTCMonth() + 1}${T(' 月 ')}${b.getUTCDate()}${T(' 日')}`;
+      clock.textContent = `${T('北京时间 ')}${pad(b.getUTCHours())}:${pad(b.getUTCMinutes())}`;
+      sub.textContent = `${T('太阳直射 ')}${latText(s.lat)}`;
+      pick.textContent = T(city.name);
       const mins = Math.round(len * 60);          // 先取整到分钟再拆成时、分（不然 11.999 时会写成 11 时 60 分）
-      here.textContent = `昼长 ${Math.floor(mins / 60)} 时 ${pad(mins % 60)} 分 · 太阳${now.alt >= 0 ? `高 ${now.alt.toFixed(0)}°` : '在地平线下'}`;
+      here.textContent = `${T('昼长 ')}${Math.floor(mins / 60)}${T(' 时 ')}${pad(mins % 60)}${T(' 分')} · ${now.alt >= 0 ? `${T('太阳高 ')}${now.alt.toFixed(0)}°` : T('太阳在地平线下')}`;
       drawSky(sky, city, s.lat, H, { rise: noon - len / 2, set: noon + len / 2 });
     }
     for (const f of listeners) f({ city, sub: s, live, sim });
@@ -84,19 +86,20 @@ export function timeCard({ earth }) {
     g.strokeStyle = 'rgba(214,177,110,0.55)'; g.lineWidth = 1; g.beginPath(); g.moveTo(4, hor + 0.5); g.lineTo(W - 4, hor + 0.5); g.stroke();
     g.font = '10px system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(167,178,200,0.9)';
     const back = mid === 180 ? '北' : '南';
-    for (const [n, az] of [['东', 90], ['南', 180], ['西', 270], ['北', 0]]) { if (n === back) continue; g.fillText(n, X(az), hor + 12); g.fillRect(X(az) - 0.5, hor - 2, 1, 4); }
-    g.textAlign = 'left'; g.fillText(back, 2, hor + 12); g.textAlign = 'right'; g.fillText(back, W - 2, hor + 12); g.textAlign = 'center';          // 背后那个方向在两头
+    const COMPASS = { 东: T('东'), 南: T('南'), 西: T('西'), 北: T('北') };
+    for (const [n, az] of [['东', 90], ['南', 180], ['西', 270], ['北', 0]]) { if (n === back) continue; g.fillText(COMPASS[n], X(az), hor + 12); g.fillRect(X(az) - 0.5, hor - 2, 1, 4); }
+    g.textAlign = 'left'; g.fillText(COMPASS[back], 2, hor + 12); g.textAlign = 'right'; g.fillText(COMPASS[back], W - 2, hor + 12); g.textAlign = 'center';          // 背后那个方向在两头
     g.strokeStyle = 'rgba(241,215,159,0.85)'; g.lineWidth = 1.3; g.beginPath();
     let pen = false, lx = null;
     for (let hh = -180; hh <= 180; hh += 1.5) { const p = sunAt(cty.lat, dec, hh), x = X(p.az); if (p.alt < 0 || (lx != null && Math.abs(x - lx) > W / 2)) { pen = false; lx = p.alt < 0 ? null : x; if (p.alt < 0) continue; } if (!pen) { g.moveTo(x, Y(p.alt)); pen = true; } else g.lineTo(x, Y(p.alt)); lx = x; }          // 极昼时太阳绕到背后：在两头断开
     g.stroke();
     g.fillStyle = 'rgba(241,215,159,0.95)';
-    if (noonP.alt > 0) g.fillText(`正午 ${noonP.alt.toFixed(1)}°`, X(noonP.az), Math.max(10, Y(noonP.alt) - 5));
+    if (noonP.alt > 0) g.fillText(`${T('正午 ')}${noonP.alt.toFixed(1)}°`, X(noonP.az), Math.max(10, Y(noonP.alt) - 5));
     const half = (t.set - t.rise) * 7.5, rp = sunAt(cty.lat, dec, -half), sp = sunAt(cty.lat, dec, half);
     g.fillStyle = 'rgba(167,178,200,0.95)';          // 日出、日落写在下面一行，各写在自己那一头（面朝北时日出在右手边）；不压住弧的两端
     const riseLeft = X(rp.az) < X(sp.az);
-    g.textAlign = riseLeft ? 'left' : 'right'; g.fillText(`日出 ${hm(t.rise)}`, riseLeft ? 4 : W - 4, hor + 25);
-    g.textAlign = riseLeft ? 'right' : 'left'; g.fillText(`日落 ${hm(t.set)}`, riseLeft ? W - 4 : 4, hor + 25);
+    g.textAlign = riseLeft ? 'left' : 'right'; g.fillText(`${T('日出 ')}${hm(t.rise)}`, riseLeft ? 4 : W - 4, hor + 25);
+    g.textAlign = riseLeft ? 'right' : 'left'; g.fillText(`${T('日落 ')}${hm(t.set)}`, riseLeft ? W - 4 : 4, hor + 25);
     g.fillStyle = 'rgba(241,215,159,0.7)'; for (const q of [rp, sp]) g.fillRect(X(q.az) - 1.5, hor - 1.5, 3, 3);
     const p = sunAt(cty.lat, dec, H);
     {

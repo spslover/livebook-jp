@@ -11,6 +11,7 @@
 // 两个视角：海图（和课本的图一样）、站到船头（点小船；右下角那卷海图点一下回来）。键盘 R：清场重来（给老师）。
 // 所有角度、圆、等角线都按真实几何算出来。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { arcPts, add, sub, mul, unit, ang, mid, dist, wrap, clamp, lerp, easeOut } from './kit/sheet.js';
 import { mathActionCue } from './kit/mathActionCue.js';
 import { draggable } from './kit/interact.js';
@@ -180,9 +181,9 @@ export default {
     document.body.append(subEl);
     const subtitle = () => {
       if (!S || S.mode !== 'deck') { subEl.style.opacity = 0; return; }
-      if (S.intro) { subEl.innerHTML = '<div style="font-size:30px;color:#fff4dc">船怎么知道自己进没进浅滩？</div><div style="font-weight:400;font-size:17px;opacity:.9">浅滩在水下，只看得见岸上的两座灯塔。这个模型把危险角定为 40°</div>'; subEl.style.opacity = 1; return; }
+      if (S.intro) { subEl.innerHTML = `<div style="font-size:30px;color:#fff4dc">${tHTML('船怎么知道自己进没进浅滩？')}</div><div style="font-weight:400;font-size:17px;opacity:.9">${tHTML('浅滩在水下，只看得见岸上的两座灯塔。这个模型把危险角定为 40°')}</div>`; subEl.style.opacity = 1; return; }
       const th = theta(), z = zone(), col = z === 'in' ? '#ff9d86' : z === 'out' ? '#b4f0c4' : '#ffe39a';
-      subEl.innerHTML = `<div style="font-size:30px;color:${col}">两座灯塔之间 ${shipAngle(th)}<span style="font-size:18px;color:#efe1c2;margin-left:14px">危险角 ${fmt(DANGER)}</span></div><div style="font-weight:400;font-size:17px;opacity:.88">按住往上拖，往前开；往两边拖，往旁边开</div>`;
+      subEl.innerHTML = `<div style="font-size:30px;color:${col}">${tHTML(`两座灯塔之间 ${shipAngle(th)}`)}<span style="font-size:18px;color:#efe1c2;margin-left:14px">${tHTML(`危险角 ${fmt(DANGER)}`)}</span></div><div style="font-weight:400;font-size:17px;opacity:.88">${tHTML('按住往上拖，往前开；往两边拖，往旁边开')}</div>`;
       subEl.style.opacity = 1;
     };
     const css = document.createElement('style');
@@ -206,7 +207,7 @@ export default {
     const reveal = (r) => { const body = boardEl?.closest('.p-body'); if (!body) return; setTimeout(() => { const rb = r.getBoundingClientRect(), bb = body.getBoundingClientRect(); if (rb.bottom > bb.bottom - 14) body.scrollBy({ top: rb.bottom - bb.bottom + 28, behavior: 'smooth' }); }, 80); };          // 新的一行在面板下面看不见：面板自己滚上来
     const KEYS = { 1: 'arc', 2: 'def', 3: 'center', 4: 'two', 5: 'vary', 6: 'cls', 7: 'c1', 8: 'c2', 9: 'c3', 10: 'thm', 11: 'same', 12: 'right' };
     const board = (html, hold = false) => {
-      const r = document.createElement('div'); r.className = 'ib-row'; r.innerHTML = html; boardRows.push(r);
+      const r = document.createElement('div'); r.className = 'ib-row'; r.innerHTML = tHTML(html); boardRows.push(r);
       const no = html.match(/class="n">(\d+)</); r.dataset.k = no ? KEYS[no[1]] : html.includes('<b>答</b>') ? 'ans' : '';
       for (const o of boardRows) if (o !== r) o.classList.remove('fresh');
       if (boardEl) { boardEl.append(r); if (!hold) requestAnimationFrame(() => { r.classList.add('in', 'fresh'); reveal(r); }); }

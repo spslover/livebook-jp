@@ -13,6 +13,7 @@
 //   直射点纬度 δ = asin(光线方向 · 地轴方向)；昼长：cos H₀ = −tan φ · tan δ，昼长 = 2H₀ / 15°（小时，不计大气折射）；
 //   正午太阳高度 H = 90° − |φ − δ|；影长 = 身高 / tan H；日出方位：cos A = sin δ / cos φ（从正北量起）。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { seg, table, buttons } from './kit/ui.js';
 import { draggable, clamp } from './kit/interact.js';
 import { textPlate, canvasTex, glowTexture } from './kit/props.js';
@@ -535,10 +536,10 @@ function skyView() {
     altLab.scale.set(0.3, 0.15, 1); altLab.position.copy(dirOf(alt / 2, az).multiplyScalar(ar + 0.06)).add(tip).add(new THREE.Vector3(-0.13, 0.03, 0));          // 往西（画面右边）挪开，不压着人
     // 文字
     const hrs = dayHours(phi, dec), ratio = 1 / Math.tan(Math.max(0.5, alt) * D2R);
-    eq.innerHTML = `站在${st.name}（${st.lat}°N）看${st.where ? ` · ${st.where} 处` : ''}`;
+    eq.innerHTML = tHTML(`站在${st.name}（${st.lat}°N）看${st.where ? ` · ${st.where} 处` : ''}`);
     const B = (t) => `<b style="color:#c2452d">${t}</b>`;
-    cap.innerHTML = `正午太阳高度 ${B(fix1(alt) + '°')}，影子约是身高的 ${B(ratio.toFixed(2))} 倍；白天约 ${B(hm(hrs))}<br>`
-      + (sp.polar === 'day' ? '太阳整天不落（极昼）' : sp.polar === 'night' ? '太阳整天不出（极夜）' : `太阳从${B(riseWord(sp.pts[0].az))}升起，从${B(setWord(sp.pts[sp.pts.length - 1].az))}落下；中午在${B(az === 180 ? '正南' : '正北')}`);
+    cap.innerHTML = tHTML(`正午太阳高度 ${B(fix1(alt) + '°')}，影子约是身高的 ${B(ratio.toFixed(2))} 倍；白天约 ${B(hm(hrs))}<br>`
+      + (sp.polar === 'day' ? '太阳整天不落（极昼）' : sp.polar === 'night' ? '太阳整天不出（极夜）' : `太阳从${B(riseWord(sp.pts[0].az))}升起，从${B(setWord(sp.pts[sp.pts.length - 1].az))}落下；中午在${B(az === 180 ? '正南' : '正北')}`));
     top.textContent = '站上去看 · 这一天太阳走过的路（橙线），正午的太阳和影子';
   };
 

@@ -9,6 +9,7 @@ import { ANCHORS } from '../lessons/kit/atlas.js';
 import { bookList, getBook, getManifest, fileUrl, bookHref, shelfHref } from '../content/index.js';
 import { tag, updateTags } from '../ui/tags.js';
 import { h, stamps } from '../ui/Panel.js';
+import { T } from '../i18n/i18n.js';
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { timeCard } from './timeCard.js';
 import moonUrl from '../lessons/data/moon.jpg';
@@ -70,10 +71,10 @@ export async function bootGeoWorld(stage, { focus = null, settle = 0 } = {}) {
   stage.resetView(); stage.calm = false;          // 从书桌直接接过来（同一个舞台）：书桌那边的视角偏移、“不跟鼠标晃”都清掉
   if (new URLSearchParams(location.search).has('cover')) document.body.classList.add('geo-cover');          // 公众号封面：只留画面（地球、月亮、太阳、书圈），不要目录和读数
   setFov(stage, WORLD_FOV);
-  document.title = '活页课本 · 地理世界';
-  $('#book-title').textContent = '地理世界';
+  document.title = T('活页课本 · 地理世界');
+  $('#book-title').textContent = T('地理世界');
   for (const id of ['#btn-globe', '#btn-toc', '#btn-live']) $(id).hidden = true;
-  $('#btn-shelf').textContent = '‹ 书桌';
+  $('#btn-shelf').textContent = T('‹ 书桌');
 
   // ---- 这些书、它们的活页 ----
   const books = bookList().filter((b) => b.subject === '地理' && Object.keys(getBook(b.id).lessons).length);
@@ -366,10 +367,10 @@ export async function bootGeoWorld(stage, { focus = null, settle = 0 } = {}) {
       const fig = card.el.querySelector('.w-fig');
       if (fig) {          // 课本那一页的图：本机有书页图（开发时）才配；网站上没有原书页，只写图号
         const url = fileUrl(`${getBook(it.book.id).base}hi/${String(it.spot.page).padStart(3, '0')}.jpg`), im = new Image();
-        im.onload = () => { if (cardFor !== x) return; Object.assign(fig.style, { aspectRatio: `${x1 - x0} / ${y1 - y0}`, backgroundSize: `${(PW / (x1 - x0)) * 100}% auto`, backgroundPosition: `${(x0 / (PW - (x1 - x0))) * 100}% ${(y0 / (PH - (y1 - y0))) * 100}%`, backgroundImage: `url(${url})` }); fig.hidden = false; };
+        im.onload = () => { if (cardFor !== x) return; Object.assign(fig.style, { aspectRatio: `${x1 - x0} / ${y1 - y0}`, backgroundSize: `${(PW / (x1 - x0)) * 100}% auto`, backgroundPosition: `${(x0 / (PW - (x1 - x0))) * 100}% ${(y0 / (PH - (y1 - y0))) * 100}%`, backgroundImage: `url("${url}")` }); fig.hidden = false; };
         im.src = url;
       }
-      getBook(it.book.id).lessons[it.id]?.load().then((m) => { const q = cardFor === x && card.el.querySelector('.w-q'); if (q) q.innerHTML = String(m.default.places?.[x.pn.place]?.ask || m.default.ask || '').replace(/<[^>]+>/g, ''); });
+      getBook(it.book.id).lessons[it.id]?.load().then((m) => { const q = cardFor === x && card.el.querySelector('.w-q'); if (q) q.textContent = T(String(m.default.places?.[x.pn.place]?.ask || m.default.ask || '').replace(/<[^>]+>/g, '')); }).catch(() => {});
     }
     card.show(true);
   }

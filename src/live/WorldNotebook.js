@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { Paper, HAND, SONG, PENCIL, RED, BLUE, roundRect } from './paper.js';
 import { stamps } from '../ui/Panel.js';
+import { T as tr, tHTML } from '../i18n/i18n.js';
 
 const P = Paper;
 
@@ -35,6 +36,8 @@ export class WorldNotebook {
     this.stamped = false;
     this.t = 0;
     this.writing = [];       // 正在“写”的字：{ row, col, start }
+    this._timers = new Set();
+    this._disposed = false;
     this._buildCapsule();
     this._build();
     this.api = {
@@ -56,16 +59,24 @@ export class WorldNotebook {
   _buildCapsule() {
     const el = document.createElement('div');
     el.id = 'capsule';
-    el.innerHTML = `<button class="cap-back" title="放回书里">‹ 放回书里</button><span class="cap-fig"></span><span class="cap-msg"></span>`;
+    el.innerHTML = `<button class="cap-back" title="${tr('放回书里')}">${tr('‹ 放回书里')}</button><span class="cap-fig"></span><span class="cap-msg"></span>`;
     el.querySelector('.cap-back').onclick = () => this.onClose();
-    el.querySelector('.cap-fig').textContent = `${this.def.fig} · ${this.def.title}`;
+    el.querySelector('.cap-fig').textContent = `${tr(this.def.fig)} · ${tr(this.def.title)}`;
     document.body.appendChild(el);
     this.capsule = el;
   }
 
+  _later(fn, ms) {
+    const id = setTimeout(() => {
+      this._timers.delete(id);
+      if (!this._disposed) fn();
+    }, ms);
+    this._timers.add(id);
+  }
+
   status(m) {
     const msg = this.capsule.querySelector('.cap-msg');
-    msg.innerHTML = m || '';
+    msg.innerHTML = m ? tHTML(m) : '';
     msg.classList.remove('flash'); void msg.offsetWidth; msg.classList.add('flash');
   }
 
@@ -136,31 +147,31 @@ export class WorldNotebook {
     const W = L.width, pad = 16;
     const d = this.def;
     let y = 24;
-    P.print(g, '实验记录', pad, y, { size: 14.3, weight: 700, color: '#1f5fae' });
-    P.hand(g, d.title, pad + 66, y, { size: 11.7, color: PENCIL });
+    P.print(g, tr('实验记录'), pad, y, { size: 14.3, weight: 700, color: '#1f5fae' });
+    P.hand(g, tr(d.title), pad + 66, y, { size: 11.7, color: PENCIL });
     P.pencil(g, pad, y + 5, W - pad, y + 5, { width: 0.6 });
     y += 26;
     // 我的猜想
-    P.print(g, '我的猜想', pad, y, { size: 11.1, weight: 700, color: '#6b6252' });
+    P.print(g, tr('我的猜想'), pad, y, { size: 11.1, weight: 700, color: '#6b6252' });
     y += 16;
     g.font = `400 10.4px ${SONG}`;
-    for (const line of wrap(g, d.predict.q, W - pad * 2)) { P.print(g, line, pad, y, { size: 10.4, color: '#2c4f86' }); y += 14; }
+    for (const line of wrap(g, tr(d.predict.q), W - pad * 2)) { P.print(g, line, pad, y, { size: 10.4, color: '#2c4f86' }); y += 14; }
     y += 2;
     this._options().forEach((o, i) => {
       P.box(g, pad + 2, y - 9, 9, this.pick === i);
-      P.hand(g, o, pad + 16, y, { size: 11.1, color: this.pick === i ? BLUE : PENCIL, alpha: this.pick != null && this.pick !== i ? 0.45 : 1 });
+      P.hand(g, tr(o), pad + 16, y, { size: 11.1, color: this.pick === i ? BLUE : PENCIL, alpha: this.pick != null && this.pick !== i ? 0.45 : 1 });
       paper.region(`opt${i}`, pad, y - 13, W - pad * 2, 17);
       y += 18;
     });
-    if (this.pick == null) { P.hand(g, '← 先打个勾，再动手', W - pad, y + 2, { size: 9.1, color: RED, align: 'right', font: SONG }); }
+    if (this.pick == null) { P.hand(g, tr('← 先打个勾，再动手'), W - pad, y + 2, { size: 9.1, color: RED, align: 'right', font: SONG }); }
     y += 10;
     // 要做的事
-    P.print(g, '动手做', pad, y, { size: 11.1, weight: 700, color: '#6b6252' });
+    P.print(g, tr('动手做'), pad, y, { size: 11.1, weight: 700, color: '#6b6252' });
     y += 15;
     for (const gl of this.goals) {
       P.box(g, pad + 2, y - 8.5, 8, gl.done);
       g.font = `400 9.9px ${HAND}`;
-      const lines = wrap(g, gl.text, W - pad * 2 - 14);
+      const lines = wrap(g, tr(gl.text), W - pad * 2 - 14);
       lines.forEach((ln, k) => P.hand(g, ln, pad + 15, y + k * 13, { size: 9.9, color: gl.done ? '#5a8a5a' : PENCIL }));
       if (gl.done) P.pencil(g, pad + 13, y - 2.5, pad + 13 + Math.min(W - pad * 2 - 14, g.measureText(lines[0]).width), y - 2.5, { color: '#5a8a5a', width: 0.4, alpha: 0.6 });
       y += 13 * lines.length + 4;
@@ -168,7 +179,7 @@ export class WorldNotebook {
     // 数据表（实验本模式才画在这里；书即学案模式写在课本的表格里）
     if (L.table) {
       y += 6;
-      P.print(g, '数据', pad, y, { size: 11.1, weight: 700, color: '#6b6252' });
+      P.print(g, tr('数据'), pad, y, { size: 11.1, weight: 700, color: '#6b6252' });
       y += 6;
       this._drawTable(g, pad, y, W - pad * 2, 14, 6);
       y += 14 * 7 + 8;
@@ -184,7 +195,7 @@ export class WorldNotebook {
     const cols = T.cols.map((c) => c * w);
     let cx = x;
     P.pencil(g, x, y, x + w, y); P.pencil(g, x, y + rh, x + w, y + rh);
-    T.headers.forEach((hd, i) => { P.print(g, hd, cx + cols[i] / 2, y + rh * 0.68, { size: 8.3, align: 'center', color: '#4b4467' }); cx += cols[i]; });
+    T.headers.forEach((hd, i) => { P.print(g, tr(hd), cx + cols[i] / 2, y + rh * 0.68, { size: 8.3, align: 'center', color: '#4b4467' }); cx += cols[i]; });
     for (let r = 1; r <= nRows; r++) P.pencil(g, x, y + rh * (r + 1), x + w, y + rh * (r + 1), { alpha: 0.35, width: 0.25 });
     cx = x;
     for (let i = 0; i <= cols.length; i++) { P.pencil(g, cx, y, cx, y + rh * (nRows + 1), { alpha: 0.35, width: 0.25 }); cx += cols[i] || 0; }
@@ -209,7 +220,7 @@ export class WorldNotebook {
   _writeCell(g, text, cx, cy, size, r, c) {
     // 写字动画：每个格子按顺序一个字一个字出现
     const w = this.writing.find((x) => x.r === r && x.c === c);
-    let shown = String(text);
+    let shown = tr(String(text));
     if (w) { const n = Math.max(0, Math.floor((this.t - w.start) / 0.07)); shown = [...shown].slice(0, n).join(''); }
     P.hand(g, shown, cx, cy, { size, align: 'center', color: PENCIL });
   }
@@ -222,8 +233,8 @@ export class WorldNotebook {
       g.fillStyle = '#efe5cf'; roundRect(g, x, y, w, h, 3); g.fill();
       g.strokeStyle = '#c9b892'; g.setLineDash([3, 2]); g.lineWidth = 0.6; roundRect(g, x, y, w, h, 3); g.stroke(); g.setLineDash([]);
       g.restore();
-      P.hand(g, '课本上的结论', x + w / 2, y + h / 2 - 2, { size: 11.7, color: '#8a7650', align: 'center', font: SONG });
-      P.hand(g, '做完上面的事，就能掀开', x + w / 2, y + h / 2 + 11, { size: 8.5, color: '#a8987a', align: 'center', font: SONG });
+      P.hand(g, tr('课本上的结论'), x + w / 2, y + h / 2 - 2, { size: 11.7, color: '#8a7650', align: 'center', font: SONG });
+      P.hand(g, tr('做完上面的事，就能掀开'), x + w / 2, y + h / 2 + 11, { size: 8.5, color: '#a8987a', align: 'center', font: SONG });
       return;
     }
     // 掀开：纸片从下往上翻起（flap 0→1），下面是课本原文（从课本那一页截下来）；没做完先看的不盖章
@@ -236,11 +247,11 @@ export class WorldNotebook {
       roundRect(g, x, y, w, Math.max(1, fh), 3); g.fill();
       g.restore();
       if (k < 0.05) {
-        P.hand(g, '掀开看课本上的结论 ↗', x + w / 2, y + h / 2 + 3, { size: 11.7, color: '#8a5a20', align: 'center' });
+        P.hand(g, tr('掀开看课本上的结论 ↗'), x + w / 2, y + h / 2 + 3, { size: 11.7, color: '#8a5a20', align: 'center' });
         paper.region('flap', x, y, w, h);
       }
     }
-    if (this.stamped) P.stamp(g, '实证', x + w - 20, y + h - 18, { size: 33.8 });
+    if (this.stamped) P.stamp(g, tr('实证'), x + w - 20, y + h - 18, { size: 33.8 });
   }
 
   _drawQuote(g, x, y, w, h) {
@@ -259,11 +270,11 @@ export class WorldNotebook {
       g.scale(1, -1);                          // 页面贴图是上下翻过的
       g.drawImage(img, sx0 * kx, img.height - sy1 * ky, sw, sh, 0, 0, dw, dh);
       g.restore();
-      P.print(g, c.src, x + 2, y + h - 2, { size: 6.5, color: '#8b8170' });
+      P.print(g, tr(c.src), x + 2, y + h - 2, { size: 6.5, color: '#8b8170' });
     } else {
       g.font = `400 9.8px ${SONG}`;
       let yy = y + 12;
-      for (const ln of wrap(g, c.quote, w - 8)) { P.print(g, ln, x + 4, yy, { size: 9.8, color: '#1d4c8c' }); yy += 10.5; }
+      for (const ln of wrap(g, tr(c.quote), w - 8)) { P.print(g, ln, x + 4, yy, { size: 9.8, color: '#1d4c8c' }); yy += 10.5; }
     }
   }
 
@@ -272,20 +283,20 @@ export class WorldNotebook {
     if (!this.unlocked) {
       // 预测卡
       let y = 18;
-      P.print(g, '先猜一猜', pad, y, { size: 11.1, weight: 700, color: '#1f5fae' });
+      P.print(g, tr('先猜一猜'), pad, y, { size: 11.1, weight: 700, color: '#1f5fae' });
       y += 12;
       g.font = `400 9.1px ${SONG}`;
-      for (const line of wrap(g, d.predict.q, W - pad * 2).slice(0, 4)) { P.print(g, line, pad, y, { size: 9.1, color: '#2c4f86' }); y += 9.5; }
+      for (const line of wrap(g, tr(d.predict.q), W - pad * 2).slice(0, 4)) { P.print(g, line, pad, y, { size: 9.1, color: '#2c4f86' }); y += 9.5; }
       y += 3;
       this._options().forEach((o, i) => {
         P.box(g, pad, y - 6, 6, this.pick === i);
         g.font = `400 9.1px ${HAND}`;
-        P.hand(g, wrap(g, o, W - pad * 2 - 10)[0], pad + 10, y, { size: 9.1, color: this.pick === i ? BLUE : PENCIL });
+        P.hand(g, wrap(g, tr(o), W - pad * 2 - 10)[0], pad + 10, y, { size: 9.1, color: this.pick === i ? BLUE : PENCIL });
         paper.region(`opt${i}`, pad - 2, y - 9, W - pad * 2, 11.5);
         y += 12;
       });
       const left = this.goals.filter((x) => !x.done).length;
-      if (this.goals.length) P.hand(g, this.pick == null ? '打个勾，然后动手试' : `还有 ${left} 件事要做`, W - pad, H - 6, { size: 8.5, color: RED, align: 'right', font: SONG });
+      if (this.goals.length) P.hand(g, this.pick == null ? tr('打个勾，然后动手试') : tr(`还有 ${left} 件事要做`), W - pad, H - 6, { size: 8.5, color: RED, align: 'right', font: SONG });
     } else this._drawFlap(g, paper, 6, 6, W - 12, H - 12);
   }
 
@@ -323,7 +334,7 @@ export class WorldNotebook {
   unlock() {
     if (this.unlocked) return;
     this.unlocked = true;
-    if (this.flapOpen) { this.peeked = false; setTimeout(() => { this.stamped = true; stamps.give(this.def.id); this.redraw(); }, 300); this.status('做完了，和课本上的结论对照一下。'); }
+    if (this.flapOpen) { this.peeked = false; this._later(() => { this.stamped = true; stamps.give(this.def.id); this.redraw(); }, 300); this.status('做完了，和课本上的结论对照一下。'); }
     else this.status('做完了！去掀开纸片，看看课本上是怎么说的。');
     this.redraw();
   }
@@ -340,7 +351,7 @@ export class WorldNotebook {
       return true;
     }
     if (id === 'flap' && !this.unlocked && !this.flapOpen) {
-      if (!this._peek) { this._peek = true; this.redraw(); this.status('还没做完。再点一下纸片，就先掀开看看（这样不盖章）。'); setTimeout(() => { this._peek = false; this.redraw(); }, 3500); return true; }
+      if (!this._peek) { this._peek = true; this.redraw(); this.status('还没做完。再点一下纸片，就先掀开看看（这样不盖章）。'); this._later(() => { this._peek = false; this.redraw(); }, 3500); return true; }
       this.flapOpen = true; this.peeked = true; this.redraw();
       this.status('先看了结论。还可以接着做实验，对照着看。');
       return true;
@@ -359,7 +370,7 @@ export class WorldNotebook {
     this.t += dt;
     if (this.flapOpen && this.flap < 1) {
       this.flap = Math.min(1, this.flap + dt * 1.8);
-      if (this.flap >= 1 && !this.stamped && !this.peeked) { setTimeout(() => { this.stamped = true; stamps.give(this.def.id); this.redraw(); }, 350); }
+      if (this.flap >= 1 && !this.stamped && !this.peeked) { this._later(() => { this.stamped = true; stamps.give(this.def.id); this.redraw(); }, 350); }
       this.redraw();
     }
     // 写字动画进行中就一直重画
@@ -374,8 +385,16 @@ export class WorldNotebook {
   }
 
   dispose() {
+    this._disposed = true;
+    for (const id of this._timers) clearTimeout(id);
+    this._timers.clear();
     this.capsule.remove();
-    this.group.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } });
+    this.group.traverse((o) => {
+      o.geometry?.dispose();
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (m) { m.map?.dispose(); m.dispose(); }
+      }
+    });
     this.stage.scene.remove(this.group);
   }
 }

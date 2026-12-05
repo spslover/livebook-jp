@@ -1,6 +1,7 @@
 // 八年级下册第 9—10 页：二十四节气与地球公转。圆盘是教学仪器，大小、距离不按比例。
 // 黄经从春分起，每隔 15° 一个节气；地轴北端始终向右倾，夏至在左侧，北端朝向太阳。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { canvasTex, glowTexture, textPlate } from './kit/props.js';
 import { draggable } from './kit/interact.js';
 import { buttons } from './kit/ui.js';
@@ -104,7 +105,7 @@ export default {
       uL.value.copy(pos(S.angle, -1, 0)).transformDirection(group.matrixWorld);
       cards.forEach((c, i) => { c.visible = S.visited[i]; const t = S.flights[i] ?? 1; c.position.copy(stack).lerp(labelTargets[i], t); c.position.y += Math.sin(t * Math.PI) * 0.13 + 0.001; });
       const i = mod(Math.round(S.angle / 15), 24);
-      if (W) { W.read.innerHTML = `<b>${TERMS[i]}${Math.abs(mod(S.angle) - i * 15) > 0.4 ? '附近' : ''}</b> · 公历 ${DATES[i]}前后<br>直射点约 ${latitude(S.angle)}<br><small>黄经 ${mod(S.angle).toFixed(0)}° · 已标 ${count()} / 24</small>`; }
+      if (W) { W.read.innerHTML = tHTML(`<b>${TERMS[i]}${Math.abs(mod(S.angle) - i * 15) > 0.4 ? '附近' : ''}</b> · 公历 ${DATES[i]}前后<br>直射点约 ${latitude(S.angle)}<br><small>黄经 ${mod(S.angle).toFixed(0)}° · 已标 ${count()} / 24</small>`); }
     };
     const arrive = (n) => { const i = mod(n, 24); status(`${TERMS[i]} · 公历 ${DATES[i]}前后：直射点约 ${latitude(i * 15)}。继续逆时针走，地轴方向保持不变。`); if (!S.visited[i]) { S.visited[i] = true; S.flights[i] = 0; } if (n > 0 && i === 0) S.returned = true;
       if (count() === 24 && S.returned && !S.demo && !bar.has('walk')) { bar.done('walk'); W?.questions[0].open(); status('一圈走完了，24 个节气都标齐了。绿色牌子是四立，看看它们和二分二至的位置，再回答问题。'); }

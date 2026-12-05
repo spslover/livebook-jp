@@ -2,6 +2,7 @@
 // 待测电阻、电流表串联，电压表并在待测电阻两端，滑动变阻器“一上一下”串联进来改变电压。多测几组，算出电阻再求平均值。
 // 想想做做：把电阻器换成小灯泡——算出来的电阻随电压升高而变大（灯丝温度升高，电阻变大），这时求平均值没有意义。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { seg, slider, buttons, goals, note, table, chart } from './kit/ui.js';
 import { Circuit, battery, switchPart, meterPart, resistorPart, rheostatPart, lampPart } from './kit/circuit.js';
 import { Bench, nets } from './kit/bench.js';
@@ -165,7 +166,7 @@ export default {
             S.rows[k].forEach((r, j) => tb[k].add([String(j + 1), r.u.toFixed(1), r.i.toFixed(2), r.r.toFixed(1), ...(k === 'L' ? [r.u > 2.2 ? '较亮' : r.u > 1.2 ? '较暗' : '很暗'] : [])], { highlight: false }));
           }
           const l = S.rows.R;
-          avgEl.innerHTML = S.avgOK && l.length >= 2 ? `电阻器的平均值 R ≈ (${l.map((r) => r.r.toFixed(1)).join(' + ')}) ÷ ${l.length} ≈ <b>${(l.reduce((s, r) => s + r.r, 0) / l.length).toFixed(1)} Ω</b>` : '';
+          avgEl.innerHTML = S.avgOK && l.length >= 2 ? tHTML(`电阻器的平均值 R ≈ (${l.map((r) => r.r.toFixed(1)).join(' + ')}) ÷ ${l.length} ≈ <b>${(l.reduce((s, r) => s + r.r, 0) / l.length).toFixed(1)} Ω</b>`) : '';
           ch.series[0].points = l.map((r) => [r.u, r.i]); ch.series[0].line = l.length > 1;
           ch.series[1].points = S.rows.L.map((r) => [r.u, r.i]); ch.series[1].line = S.rows.L.length > 1;
           ch.draw();
@@ -178,7 +179,7 @@ export default {
         ui.controls.append(qb.el);
         W = { ask: (q, opts, right, hint, ok) => {
           const sh = [...new Set(opts)].sort(() => Math.random() - 0.5);
-          qb.btns.forEach((b, j) => { b.hidden = j >= sh.length; if (b.hidden) return; b.innerHTML = sh[j]; b.onclick = () => { if (sh[j] !== right) return ui.status(hint); qb.el.hidden = true; ok(); }; });
+          qb.btns.forEach((b, j) => { b.hidden = j >= sh.length; if (b.hidden) return; b.innerHTML = tHTML(sh[j]); b.onclick = () => { if (sh[j] !== right) return ui.status(hint); qb.el.hidden = true; ok(); }; });
           qb.el.hidden = false; ui.status(q);
         }, drop: () => { S.ask = null; if (!qb.el.hidden) { qb.el.hidden = true; back(); } }, slider: sl, status: (m) => ui.status(m), goal: goals(ui, [['wire', '按图17.3-2 连好电路'], ['safe', '闭合开关前，把滑片放到接入电阻最大的位置'], ['rx', '测电阻器：至少 3 组，求平均值'], ['lamp', '换成小灯泡：从暗到亮测 3 组以上']]) };
         build();

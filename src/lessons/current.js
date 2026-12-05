@@ -9,6 +9,7 @@
 //   4. 看同纬度大洋两岸：北纬 60° 东岸暖、西岸冷；中低纬东岸有寒流，岸上成了沙漠；寒暖流交汇的地方有大渔场。
 // 教学示意：大洋、大陆都是理想化的；流速是示意，沿岸影响仅定性比较。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import strataJpg from './data/tex/strata-side.jpg';
 import meadowJpg from './data/tex/meadow-tile.jpg';
 import { seg, buttons, note } from './kit/ui.js';
@@ -195,7 +196,7 @@ export default {
         g.fillStyle = '#3a3226'; g.fillText(name, 8, 48 + i * 42);
         for (const [side, title, x] of [['west', '西岸', 100], ['east', '东岸', 210]]) { const effect = coastEffect(lat, side); g.fillStyle = effect === '偏暖' ? '#bd492c' : '#315c98'; g.fillText(`${title}：${effect}`, x, 48 + i * 42); }
       });
-      W.read.innerHTML = '暖流通常增温增湿，寒流通常降温减湿；气候还受大气环流、地形等影响。<br><small>仅示意影响方向，不表示洋流独立造成的温差。</small>';
+      W.read.innerHTML = tHTML('暖流通常增温增湿，寒流通常降温减湿；气候还受大气环流、地形等影响。<br><small>仅示意影响方向，不表示洋流独立造成的温差。</small>');
     };
     const drawLog = () => {
       if (!W) return;

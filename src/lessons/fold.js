@@ -8,6 +8,7 @@
 //   3. 在地面上点一点“取样”：看露出来的是哪一层。背斜：中间老、两边新；向斜：中间新、两边老。侧栏把整条地面露出的岩层排成一条带。
 // 教学示意：竖直方向夸大了，侵蚀阶段无时间标定；岩层厚度、侵蚀快慢都是示意。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { seg, slider, buttons, note } from './kit/ui.js';
 import { canvasTex } from './kit/props.js';
@@ -204,7 +205,7 @@ export default {
       let prev = 0, x0 = XL;
       for (let i = 0; i <= 240; i++) { const x = XL + (XR - XL) * i / 240, k = exposed(x, S.c, S.e); if (k !== prev || i === 240) { if (prev) { g.fillStyle = LAYC[prev - 1]; g.fillRect(PX(x0), 104, PX(x) - PX(x0), 22); if (PX(x) - PX(x0) > 12) { g.fillStyle = prev <= 2 ? '#fff' : '#3a2a1a'; g.textAlign = 'center'; g.fillText(prev, (PX(x0) + PX(x)) / 2, 119); } } prev = k; x0 = x; } }
       for (const [x, n] of [[0, '背斜'], [-LAM / 2, '向斜'], [LAM / 2, '向斜']]) { g.fillStyle = '#2a3140'; g.textAlign = 'center'; if (hasFold(S.c)) g.fillText(n, PX(x), 140); }
-      W.read.innerHTML = `挤压：${S.c < 0.05 ? '还没挤' : S.c < 0.5 ? '挤弯了一点' : '挤得很弯'}　外力作用：${S.e < 0.05 ? '刚开始' : `侵蚀阶段 ${Math.round(S.e * 100)}/100`}<br>${terrainText(S.c, S.e)}<br><small>本例：正常层序的直立褶皱，按设定的差异侵蚀演化；倒置并非必然。取样旗与记录均显示当前露头。</small>`;
+      W.read.innerHTML = tHTML(`挤压：${S.c < 0.05 ? '还没挤' : S.c < 0.5 ? '挤弯了一点' : '挤得很弯'}　外力作用：${S.e < 0.05 ? '刚开始' : `侵蚀阶段 ${Math.round(S.e * 100)}/100`}<br>${terrainText(S.c, S.e)}<br><small>本例：正常层序的直立褶皱，按设定的差异侵蚀演化；倒置并非必然。取样旗与记录均显示当前露头。</small>`);
     };
     const drawLog = () => {
       if (!W) return;

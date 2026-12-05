@@ -8,6 +8,7 @@
 // 最省的地方不一定能建：石化厂放在港口最省，可烟会顺着盛行风吹进城里；放在河上游，污水会流到水源地——影响直接在出事的地方标出来。
 // 不打分：没有“正确答案”，只把每个方案的代价摆出来。教学示意：区域是虚构的，成本数值只用来比较。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import strataJpg from './data/tex/strata-side.jpg';
 import meadowJpg from './data/tex/meadow-tile.jpg';
 import { seg, buttons, note } from './kit/ui.js';
@@ -178,7 +179,7 @@ export default {
       });
       g.textAlign = 'left'; g.font = '11px "PingFang SC", sans-serif'; let lx = 6; for (const k of Object.keys(COLORS)) { g.fillStyle = COLORS[k]; g.fillRect(lx, 2, 9, 9); g.fillStyle = '#3a3226'; g.fillText(k, lx + 12, 10); lx += g.measureText(k).width + 26; }
       const lead = Object.entries(swing(S.kind)).sort((a, b) => b[1] - a[1])[0][0];          // 地点一变，哪一项变化最大：仅描述本模型比较范围的极差，不等同主导因素
-      W.read.innerHTML = `${INDUSTRIES[S.kind].name}：建在这里总成本 <b>${ev.total.toFixed(1)}</b>。在本模型比较范围内，变化幅度最大的是<b style="color:${COLORS[lead]}">${lead}</b>；选址还需综合总成本和约束。${ev.fx.length ? `<br><b style="color:#c4462e">要注意：${ev.fx.map((f) => f.text).join('；')}</b>` : '<br>本模型列的环境问题这里都没碰上'}${ev.scope.length ? `<br>另需核实：${ev.scope.map((f) => f.text).join('；')}` : ''}<br><small>成本数值是教学示意；假设水电站附近低价、稳定供电，距离函数不代表现实电价规律</small>`;
+      W.read.innerHTML = tHTML(`${INDUSTRIES[S.kind].name}：建在这里总成本 <b>${ev.total.toFixed(1)}</b>。在本模型比较范围内，变化幅度最大的是<b style="color:${COLORS[lead]}">${lead}</b>；选址还需综合总成本和约束。${ev.fx.length ? `<br><b style="color:#c4462e">要注意：${ev.fx.map((f) => f.text).join('；')}</b>` : '<br>本模型列的环境问题这里都没碰上'}${ev.scope.length ? `<br>另需核实：${ev.scope.map((f) => f.text).join('；')}` : ''}<br><small>成本数值是教学示意；假设水电站附近低价、稳定供电，距离函数不代表现实电价规律</small>`);
     };
     const drawLog = () => {
       if (!W) return;

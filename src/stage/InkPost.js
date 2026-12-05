@@ -39,6 +39,7 @@ const InkShader = {
       }
       float bg = step(0.9999, texture2D(tDepth, uv).r);       // 背景（没东西）不画线
       float e = clamp(smoothstep(0.004, 0.02, dEdge) + smoothstep(0.15, 0.7, nEdge), 0.0, 1.0);
+      e *= 1.0 - bg;
       e *= 0.82 + 0.18 * noise(vUv * resolution / 3.0);       // 墨色深浅不匀
       vec4 c = texture2D(tDiffuse, vUv);
       c.rgb = mix(c.rgb, ink, e * 0.9);
@@ -53,7 +54,7 @@ const InkShader = {
 export class InkPost {
   constructor(renderer, scene, camera) {
     this.renderer = renderer; this.scene = scene; this.camera = camera;
-    const w = innerWidth, h = innerHeight, pr = renderer.getPixelRatio();
+    const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), pr = renderer.getPixelRatio();
     renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.toneMappingExposure = 1.05;
     this.composer = new EffectComposer(renderer);
@@ -74,11 +75,20 @@ export class InkPost {
   }
 
   setSize(w, h) {
+    w = Math.max(1, w); h = Math.max(1, h);
     const pr = this.renderer.getPixelRatio();
     this.composer.setSize(w, h);
     this.normalTarget.setSize(w * pr, h * pr);
     this.inkPass.uniforms.resolution.value.set(w * pr, h * pr);
     this.inkPass.uniforms.width.value = Math.max(1, pr * 0.9);
+  }
+
+  dispose() {
+    this.normalTarget?.depthTexture?.dispose();
+    this.normalTarget?.dispose();
+    this.normalMat?.dispose();
+    this.ao?.dispose?.();
+    this.composer?.dispose?.();
   }
 
   render(dt) {

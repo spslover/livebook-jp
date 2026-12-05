@@ -12,6 +12,7 @@
 //   挪石头就是改 k：k 变大，曲线往外走；石头挪到支点另一边，k < 0，两支翻到第二、第四象限，y 随 x 的增大而增大（重拍 5）；
 //   回到撬石头：拖到 F = 200 N，l = 3 m → 答：动力臂至少加长 1.5 m。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { clamp, lerp, easeOut } from './kit/sheet.js';
 import { mathActionCue } from './kit/mathActionCue.js';
 import { draggable } from './kit/interact.js';
@@ -289,7 +290,7 @@ export default {
     document.head.append(css);
     let boardEl = null, lastH = ''; const rows = [];
     const reveal = (r) => { const body = boardEl?.closest('.p-body'); if (!body) return; setTimeout(() => { const rb = r.getBoundingClientRect(), bb = body.getBoundingClientRect(); if (rb.bottom > bb.bottom - 14) body.scrollBy({ top: rb.bottom - bb.bottom + 28, behavior: 'smooth' }); }, 80); };
-    const board = (html, key = '') => { const r = document.createElement('div'); r.className = 'fb-row'; r.innerHTML = html; if (key) r.dataset.k = key; rows.push(r); for (const o of rows) o.classList?.remove('fresh'); if (boardEl) { boardEl.append(r); requestAnimationFrame(() => { r.classList.add('in', 'fresh'); reveal(r); }); } return r; };
+    const board = (html, key = '') => { const r = document.createElement('div'); r.className = 'fb-row'; r.innerHTML = tHTML(html); if (key) r.dataset.k = key; rows.push(r); for (const o of rows) o.classList?.remove('fresh'); if (boardEl) { boardEl.append(r); requestAnimationFrame(() => { r.classList.add('in', 'fresh'); reveal(r); }); } return r; };
     board.h = (title) => { if (title === lastH) return; lastH = title; const r = document.createElement('div'); r.className = 'fb-h'; r.textContent = title; rows.push(r); if (boardEl) { boardEl.append(r); requestAnimationFrame(() => { r.classList.add('in'); reveal(r); }); } };
     const I = (s) => `<i>${s}</i>`;
 

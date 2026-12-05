@@ -6,8 +6,19 @@ import { FEATURES } from '../features.js';
 import { offlinePackReadme } from './offlineReadme.js';
 import { OFFLINE_SUBJECTS, offlineHtmlName, offlinePath, offlineZipName } from './offlineSubjects.js';
 import { rememberRuntimeError } from '../ui/runtimeErrors.js';
+import { T } from '../i18n/i18n.js';
 
-const el = (tag, attrs = {}, ...kids) => { const e = Object.assign(document.createElement(tag), attrs); for (const k of kids.flat()) if (k != null) e.append(k); return e; };
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'rawText') e.textContent = v;
+    else if (k === 'textContent') e.textContent = T(v);
+    else if (k === 'title' || k === 'aria-label') e.setAttribute(k, T(v));
+    else e[k] = v;
+  }
+  for (const k of kids.flat()) if (k != null) e.append(k);
+  return e;
+};
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 不带课本的离线版：部署时已经在网站上按科目做好了压缩包（tools/build_offline.mjs）。有的话就让浏览器直接下载它——
@@ -45,11 +56,11 @@ async function fetchOfflineHtml(subject, onProgress) {
 async function pdfScript(id, rec) {
   if (!(rec?.blob instanceof Blob) || !rec.blob.size) throw new Error('导入的文件不见了');
   const b64 = (await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = () => no(f.error || new Error('读不出导入的文件')); f.readAsDataURL(rec.blob); })).split(',')[1];
-  if (!b64) throw new Error('读不出导入的文件');
-  return new TextEncoder().encode(`(window.__LB_PDF__ ||= {})[${JSON.stringify(id)}] = ${JSON.stringify({ name: rec.name, pages: rec.pages })};\nwindow.__LB_PDF__[${JSON.stringify(id)}].data = "${b64}";\n`);
+  if (!b64 || !/^[A-Za-z0-9+/=]+$/.test(b64)) throw new Error('读不出导入的文件');
+  return new TextEncoder().encode(`(window.__LB_PDF__ ||= {})[${JSON.stringify(id)}] = ${JSON.stringify({ name: rec.name, pages: rec.pages })};\nwindow.__LB_PDF__[${JSON.stringify(id)}].data = ${JSON.stringify(b64)};\n`);
 }
 
-export function offlineButton({ link = false } = {}) {          // link：首页左下角那一行里的小字样式
+export function offlineButton({ link = false, signal } = {}) {          // link：首页左下角那一行里的小字样式
   const btn = el('button', { className: link ? 'home-link home-offline' : 'paper-btn', textContent: link ? '下载离线版' : '⤓ 下载离线版' });
   const tip = el('div', { className: 'imp-tip up offline-tip', hidden: true });
   document.body.append(tip);
@@ -63,7 +74,8 @@ export function offlineButton({ link = false } = {}) {          // link：首页
   const hide = () => { tip.hidden = true; };
   const acts = (...bs) => el('div', { className: 'imp-acts' }, bs.filter(Boolean).map(([t, fn, ghost]) => el('button', { className: 'imp-btn' + (ghost ? ' ghost' : ''), textContent: t, onclick: fn })));
   const show = (...kids) => { tip.replaceChildren(...kids.filter(Boolean)); tip.hidden = false; place(); return wait(30); };          // 等提示画出来再干重活
-  addEventListener('resize', () => { if (!tip.hidden) place(); });
+  addEventListener('resize', () => { if (!tip.hidden) place(); }, { signal });
+  signal?.addEventListener('abort', () => tip.remove(), { once: true });
 
   btn.onclick = async () => {
     if (!tip.hidden) return hide();
@@ -74,7 +86,7 @@ export function offlineButton({ link = false } = {}) {          // link：首页
     const title = '选择科目（可多选）';
     const group = el('div', { className: 'offline-subjects' });
     group.setAttribute('role', 'group');
-    group.setAttribute('aria-label', title);
+    group.setAttribute('aria-label', T(title));
     const options = available.map((subject) => {
       const mb = el('small');
       const check = el('span', { className: 'offline-check' });
@@ -109,16 +121,16 @@ export function offlineButton({ link = false } = {}) {          // link：首页
             ? Math.round(zipBytes / 1e6) || subject.zipMB
             : Math.round(subject.htmlMB + pdfBytes * 1.34 / 1e6);
           option.setAttribute('aria-pressed', String(checked));
-          mb.textContent = `约 ${estimate} MB`;
+          mb.textContent = `${T('约 ')}${estimate} MB`;
           if (checked) total += estimate;
         }
-        size.textContent = subjects.length ? `合计约 ${total} MB · 解压后不用联网。` : '请至少选一科，才能下载。';
+        size.textContent = subjects.length ? `${T('合计约 ')}${total} MB · ${T('解压后不用联网。')}` : T('请至少选一科，才能下载。');
       };
       downloadBtn.disabled = true;
       describe();
       includes.textContent = pdfs.length
-        ? `${pdfs.map(([id]) => bookName(id, books.get(id).title)).join('、')}的课本 PDF 会随离线版一起下载。`
-        : '选中科目里已导入的课本 PDF 也会一起打包。';
+        ? `${pdfs.map(([id]) => T(bookName(id, books.get(id).title))).join(T('、'))}${T('的课本 PDF 会随离线版一起下载。')}`
+        : T('选中科目里已导入的课本 PDF 也会一起打包。');
       if (!subjects.length || !imported) return;
       const zipBytes = subjects.length === 1 && !pdfs.length ? await serverZip(single) : null;
       if (current !== request || tip.hidden || !tip.contains(group)) return;
@@ -137,14 +149,14 @@ export function offlineButton({ link = false } = {}) {          // link：首页
     if (!tip.hidden && tip.contains(group)) render();
   };
 
-  const started = (open, ...extra) => show(el('p', { textContent: `开始下载了。解压到 U 盘或电脑上，${open}` }), ...extra, acts(['好的', hide]));
+  const started = (open, ...extra) => show(el('p', { rawText: `${T('开始下载了。解压到 U 盘或电脑上，')}${open}` }), ...extra, acts(['好的', hide]));
 
   const download = async (subjects, pdfs, zipBytes, withoutPdfs = false) => {
     const [single] = subjects;
     const plainNote = withoutPdfs ? el('p', { className: 'imp-how', textContent: '这次下载不带课本。打开离线版后，可以在书里导入课本 PDF。' }) : null;
     if (zipBytes != null) {
       downloadServerZip(single);
-      return started('双击里面的“活页课本.html”。', plainNote,
+      return started(T('双击里面的“活页课本.html”。'), plainNote,
         el('p', { className: 'imp-how', textContent: '下载进度在浏览器的下载栏里。' }));
     }
     const msg = el('p', { textContent: '正在下载离线版……' });
@@ -159,7 +171,7 @@ export function offlineButton({ link = false } = {}) {          // link：首页
       for (const [i, subject] of subjects.entries()) {
         currentSubject = subject;
         const progress = (got) => {
-          msg.textContent = `正在下载${subject.label}离线版（${i + 1}/${subjects.length}）…… ${Math.min(subject.htmlMB, Math.floor(got / 1e6))} / ${subject.htmlMB} MB`;
+          msg.textContent = `${T('正在下载')}${T(subject.label)}${T('离线版')}（${i + 1}/${subjects.length}）…… ${Math.min(subject.htmlMB, Math.floor(got / 1e6))} / ${subject.htmlMB} MB`;
         };
         progress(0);
         const html = await fetchOfflineHtml(subject, progress);
@@ -170,29 +182,29 @@ export function offlineButton({ link = false } = {}) {          // link：首页
       step = 'pdf';
       const skipped = [];
       for (const [i, [id, rec]] of pdfs.entries()) {
-        msg.textContent = `正在打包课本（${i + 1}/${pdfs.length}）……`;
+        msg.textContent = `${T('正在打包课本')}（${i + 1}/${pdfs.length}）……`;
         await wait(30);
         try { files.push({ name: `${folder}/books/${id}.js`, data: await pdfScript(id, rec) }); }
-        catch (e) { skipped.push(bookName(id, getBook(id).title)); rememberRuntimeError(e, `离线版打包课本 ${id}`); }
+        catch (e) { skipped.push(T(bookName(id, getBook(id).title))); rememberRuntimeError(e, `离线版打包课本 ${id}`); }
       }
       // 3. 打成压缩包，交给浏览器下载
       step = 'zip';
-      msg.textContent = '正在生成压缩包……';
+      msg.textContent = T('正在生成压缩包……');
       await wait(30);
       save(zip(files), offlineZipName(...subjects));
-      if (isCurrent()) started(subjects.length === 1 ? `双击“${offlineHtmlName(single)}”。` : '双击相应科目的 HTML 文件。', plainNote,
-        skipped.length ? el('p', { className: 'imp-how', textContent: `这台电脑上的${skipped.join('、')}文件读不出来，没能放进离线版。打开后，可以在书里重新导入。` }) : null);
+      if (isCurrent()) started(subjects.length === 1 ? `${T('双击')}${`“${offlineHtmlName(single)}”。`}` : T('双击相应科目的 HTML 文件。'), plainNote,
+        skipped.length ? el('p', { className: 'imp-how', rawText: `${T('这台电脑上的')}${skipped.join(T('、'))}${T('文件读不出来，没能放进离线版。打开后，可以在书里重新导入。')}` }) : null);
     } catch (e) {
       rememberRuntimeError(e, `离线版下载 ${step}${step === 'html' ? ` ${currentSubject.slug}` : ''}`);
       if (!isCurrent()) return;
-      const why = step === 'html' ? (e.final ? `网站上暂时没有${currentSubject.label}离线版` : `下载${currentSubject.label}离线版时网络断了`) : '打包时出错了';
+      const why = step === 'html' ? (e.final ? `${T('网站上暂时没有')}${T(currentSubject.label)}${T('离线版')}` : `${T('下载')}${T(currentSubject.label)}${T('离线版时网络断了')}`) : T('打包时出错了');
       const plain = async () => {
         const status = el('p', { textContent: '正在准备离线版……' });
         show(status);
         const plainZip = subjects.length === 1 ? await serverZip(single) : null;
         if (!tip.hidden && tip.contains(status)) download(subjects, [], plainZip, true);
       };
-      show(el('p', { textContent: `没下载成功，${why}。` }),
+      show(el('p', { rawText: `${T('没下载成功，')}${why}${T('。')}` }),
         pdfs.length ? el('p', { className: 'imp-how', textContent: '可以先只下载离线版（不带课本），打开以后在书里重新导入课本 PDF。' }) : null,
         acts(['再试一次', () => download(subjects, pdfs, zipBytes, withoutPdfs)], pdfs.length ? ['只下载离线版', plain] : null, ['关闭', hide, true]));
     }

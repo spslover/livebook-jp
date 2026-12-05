@@ -11,6 +11,7 @@
 //   水滴沿水柱走：x < h 时升高，x > h 时下降，x = h 时最高，最大值 k；
 //   回到喷水池：最高点拖到 (1.6, 3)，落点拖到 3.6（a = −¾），水管长到和水柱接上：1.08 m（重拍 4），一圈水柱一起喷起来。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { clamp, lerp, easeOut } from './kit/sheet.js';
 import { mathActionCue } from './kit/mathActionCue.js';
 import { draggable } from './kit/interact.js';
@@ -406,7 +407,7 @@ export default {
     document.head.append(css);
     let boardEl = null, lastH = ''; const rows = [];
     const reveal = (r) => { const body = boardEl?.closest('.p-body'); if (!body) return; setTimeout(() => { const rb = r.getBoundingClientRect(), bb = body.getBoundingClientRect(); if (rb.bottom > bb.bottom - 14) body.scrollBy({ top: rb.bottom - bb.bottom + 28, behavior: 'smooth' }); }, 80); };
-    const board = (html, key = '') => { const r = document.createElement('div'); r.className = 'tb-row'; r.innerHTML = html; r.dataset.k = key; rows.push(r); for (const o of rows) o.classList?.remove('fresh'); if (boardEl) { boardEl.append(r); requestAnimationFrame(() => { r.classList.add('in', 'fresh'); reveal(r); }); } return r; };
+    const board = (html, key = '') => { const r = document.createElement('div'); r.className = 'tb-row'; r.innerHTML = tHTML(html); r.dataset.k = key; rows.push(r); for (const o of rows) o.classList?.remove('fresh'); if (boardEl) { boardEl.append(r); requestAnimationFrame(() => { r.classList.add('in', 'fresh'); reveal(r); }); } return r; };
     board.h = (title) => { if (title === lastH) return; lastH = title; const r = document.createElement('div'); r.className = 'tb-h'; r.textContent = title; rows.push(r); if (boardEl) { boardEl.append(r); requestAnimationFrame(() => { r.classList.add('in'); reveal(r); }); } };
     const I = (s) => `<i>${s}</i>`;
 

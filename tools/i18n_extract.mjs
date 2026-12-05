@@ -25,6 +25,50 @@ for (const f of fs.readdirSync(path.join(SRC, 'lessons', 'data'))) batchOf.set(`
 
 const CJK = /[\u4e00-\u9fff\u3000-\u30ff\u3400-\u4dbf\uf900-\ufaff\uff00-\uffef]/;
 
+function splitTemplate(raw) {
+  const parts = [];
+  let start = 0, i = 0;
+  while (i < raw.length) {
+    if (raw[i] === '\\') { i += 2; continue; }
+    if (raw[i] === '$' && raw[i + 1] === '{') {
+      parts.push(raw.slice(start, i));
+      i += 2;
+      let depth = 1;
+      while (i < raw.length && depth > 0) {
+        const ch = raw[i];
+        if (ch === '\\') { i += 2; continue; }
+        if (ch === '{') { depth++; i++; continue; }
+        if (ch === '}') { depth--; i++; continue; }
+        if (ch === "'" || ch === '"') {
+          const q = ch; i++;
+          while (i < raw.length && raw[i] !== q) i += raw[i] === '\\' ? 2 : 1;
+          i++;
+          continue;
+        }
+        if (ch === '`') {
+          // Nested template literal inside ${...}: skip recursively until matching unescaped `
+          i++;
+          let nDepth = 0;
+          while (i < raw.length) {
+            if (raw[i] === '\\') { i += 2; continue; }
+            if (raw[i] === '$' && raw[i + 1] === '{') { nDepth++; i += 2; continue; }
+            if (raw[i] === '}' && nDepth > 0) { nDepth--; i++; continue; }
+            if (raw[i] === '`' && nDepth === 0) { i++; break; }
+            i++;
+          }
+          continue;
+        }
+        i++;
+      }
+      start = i;
+      continue;
+    }
+    i++;
+  }
+  parts.push(raw.slice(start));
+  return parts;
+}
+
 function extract(file) {
   const s = fs.readFileSync(file, 'utf8');
   // 去注释：块注释原地清空，行注释去掉（不碰字符串里的 //）
@@ -41,7 +85,7 @@ function extract(file) {
     if (m[3] !== undefined) {
       // 模板串：静态块逐段记为碎片；整体如果恰好没有 ${} 也作为完整串
       const raw = m[3];
-      const parts = raw.split(/\$\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/);
+      const parts = splitTemplate(raw);
       if (parts.length === 1) push(raw);
       else for (const p of parts) {
         const t = p.replace(/\\n/g, '\n').replace(/\\`/g, '`');

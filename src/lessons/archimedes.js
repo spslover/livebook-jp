@@ -2,6 +2,7 @@
 // 物理：浸入深度 d → V排 = A物·d，F浮 = ρ液·g·V排；测力计示数 F = G物 − F浮，弹簧伸长 = F·k；
 // 杯中水面高出溢水口的部分流进小桶。浸入深度和弹簧伸长相互影响，用不动点迭代求解。
 import { h } from '../ui/Panel.js';
+import { tHTML } from '../i18n/i18n.js';
 
 const G = 9.8;
 const CUP_R = 0.075, CUP_H = 0.2, SPOUT_Y = 0.165;
@@ -320,7 +321,7 @@ export default {
           U.out.f.innerHTML = `${S.F.toFixed(2)}<i>N</i>`;
           U.out.fb.innerHTML = `${S.Fb.toFixed(2)}<i>N</i>`;
           // 提起过：桶里的水已经不等于现在排开的水，读数立刻标成无效
-          U.out.ge.innerHTML = S.lifted ? `<s>${(S.liquid.rho * G * S.Vb).toFixed(2)}</s><i>N 本组无效（提起过，请重新装满）</i>` : `${(S.liquid.rho * G * S.Vb).toFixed(2)}<i>N</i>`;
+          U.out.ge.innerHTML = S.lifted ? tHTML(`<s>${(S.liquid.rho * G * S.Vb).toFixed(2)}</s><i>N 本组无效（提起过，请重新装满）</i>`) : `${(S.liquid.rho * G * S.Vb).toFixed(2)}<i>N</i>`;
         }
       },
 

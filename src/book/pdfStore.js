@@ -14,9 +14,9 @@ async function tx(store, mode, fn) {
   return new Promise((resolve, reject) => {
     const t = db.transaction(store, mode), s = t.objectStore(store);
     const req = fn(s);
-    t.oncomplete = () => resolve(req?.result);
-    t.onerror = () => reject(t.error);
-    t.onabort = () => reject(t.error);
+    t.oncomplete = () => { db.close(); resolve(req?.result); };
+    t.onerror = () => { db.close(); reject(t.error); };
+    t.onabort = () => { db.close(); reject(t.error); };
   });
 }
 
@@ -27,27 +27,28 @@ export async function putPdf(bookId, rec) {
   return new Promise((resolve, reject) => {
     const t = db.transaction(['pdf', 'lo'], 'readwrite');
     t.objectStore('pdf').put(rec, bookId);
-    t.objectStore('lo').delete(IDBKeyRange.bound(`${bookId}/`, `${bookId}/￿`));
+    t.objectStore('lo').delete(IDBKeyRange.bound(`${bookId}/`, `${bookId}/\uffff`));
     t.oncomplete = () => { db.close(); resolve(); };
     t.onerror = t.onabort = () => { db.close(); reject(t.error); };
   });
 }
 export async function removePdf(bookId) {
   await tx('pdf', 'readwrite', (s) => s.delete(bookId));
-  await tx('lo', 'readwrite', (s) => s.delete(IDBKeyRange.bound(`${bookId}/`, `${bookId}/￿`)));
+  await tx('lo', 'readwrite', (s) => s.delete(IDBKeyRange.bound(`${bookId}/`, `${bookId}/\uffff`)));
 }
 /** 缓存的低清页：JPEG Blob */
 export const getLo = (bookId, i) => tx('lo', 'readonly', (s) => s.get(`${bookId}/${i}`)).catch(() => null);
 export const putLo = (bookId, i, blob) => tx('lo', 'readwrite', (s) => s.put(blob, `${bookId}/${i}`)).catch(() => {});
 /** 这台电脑上导入过的所有课本：[[bookId, { blob, name, size, pages, at }], …]（下载离线版时一起打包） */
 export async function allPdfs() {
+  let db = null;
   try {
-    const db = await open();
+    db = await open();
     return await new Promise((resolve) => {
       const out = [], t = db.transaction('pdf', 'readonly');
       t.objectStore('pdf').openCursor().onsuccess = (e) => { const c = e.target.result; if (c) { out.push([c.key, c.value]); c.continue(); } };
-      t.oncomplete = () => resolve(out);
-      t.onerror = () => resolve([]);
+      t.oncomplete = () => { db.close(); resolve(out); };
+      t.onerror = t.onabort = () => { db.close(); resolve([]); };
     });
-  } catch (e) { return []; }
+  } catch (e) { db?.close(); return []; }
 }

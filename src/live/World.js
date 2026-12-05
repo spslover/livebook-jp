@@ -12,6 +12,7 @@ import { ANCHORS, NEXT, CHAPTER_COLORS, chapterOf } from '../lessons/kit/atlas.j
 import { h } from '../ui/Panel.js';
 import { tag } from '../ui/tags.js';
 import { TERRAIN, loadTerrain, terrainBlock, blockAt, bookCamera } from '../world/terrain.js';
+import { T as tr } from '../i18n/i18n.js';
 
 /** 哪些书用地球主探索：高中地理（初中七年级那本照旧） */
 export const worldBook = (id) => /^dili-(bx|xb)/.test(String(id));
@@ -177,11 +178,11 @@ export class World {
       const extra = x.pn.extra;          // 活页补充的地方（课本这一节没有）：不配课本的图，写明是补充
       this.card.text(`${extra ? '' : `<div class="w-fig"${real ? '' : ' hidden'}></div>`}<b>${it.title}</b><p class="w-q"></p><small>${extra ? `${x.pn.name}：${extra}` : `${it.fig} · 第 ${it.page} 页 · ${x.pn.name}`}</small>`);
       // 活页开头的那个问题：地球给出地方，问题引着人进去（活页文件第一次指着时才加载，进去时就快了）
-      this.content.lessons[it.id]?.load().then((m) => { const q = this.cardFor === x && this.card.el.querySelector('.w-q'); if (q) q.innerHTML = String(m.default.places?.[x.pn.place]?.ask || m.default.ask || '').replace(/<[^>]+>/g, ''); });          // 这个地方有自己的问题（长白山、准静止锋）就用它
+      this.content.lessons[it.id]?.load().then((m) => { const q = this.cardFor === x && this.card.el.querySelector('.w-q'); if (q) q.textContent = tr(String(m.default.places?.[x.pn.place]?.ask || m.default.ask || '').replace(/<[^>]+>/g, '')); }).catch(() => {});          // 这个地方有自己的问题（长白山、准静止锋）就用它
       const fig = this.card.el.querySelector('.w-fig');
       if (real && fig && !extra) {
         Object.assign(fig.style, { aspectRatio: `${x1 - x0} / ${y1 - y0}`, backgroundSize: `${(PW / (x1 - x0)) * 100}% auto`, backgroundPosition: `${(x0 / (PW - (x1 - x0))) * 100}% ${(y0 / (PH - (y1 - y0))) * 100}%` });
-        Promise.resolve(this.textures.source.url('hi', it.spot.page)).then((u) => { if (u && this.cardFor === x) fig.style.backgroundImage = `url(${u})`; });
+        Promise.resolve(this.textures.source.url('hi', it.spot.page)).then((u) => { if (u && this.cardFor === x) fig.style.backgroundImage = `url("${u}")`; }).catch(() => {});
       }
     }
     this.card.show(true);
@@ -246,7 +247,7 @@ export class World {
   async prepareBlock(id, place) {
     const def = TERRAIN[place], it = this.items?.find((x) => x.id === id);
     let rel = null; try { rel = JSON.parse(sessionStorage.getItem('livebook.block') || 'null'); sessionStorage.removeItem('livebook.block'); } catch { /* 没有就照常从地球上长出来 */ }
-    if (!def || !it || !rel || rel.place !== place) return;
+    if (!def || !it || !rel || rel.place !== place || !Array.isArray(rel.m) || rel.m.length !== 16 || !rel.m.every(Number.isFinite)) return;
     this.content.lessons[id]?.load?.().catch(() => {});          // 活页的代码先下好：落到书页上就能接着长出来，不在那里停着等
     this.book.current = this.book.leafForPage(it.spot.page); this.book._rest();
     this.stage.calm = true; this.stage.rig.parallax.set(0, 0);          // 不跟着鼠标晃：和那边的最后一帧对得上
@@ -454,7 +455,7 @@ export class World {
       this.book.curl = 0.17; this.book.turnTo(leaf, { max: 1 }); await this.until(() => !this.book.busy);
       this.book.curl = 0; A.lift = 0;
       const el = this.panel.el?.querySelector('.p-fig'), T = this.topic;
-      if (el && T) el.textContent = figText || `${T.it.fig} · 课本第 ${page - this.manifest.pageOffset} 页`;
+      if (el && T) el.textContent = figText ? tr(figText) : tr(`${T.it.fig} · 课本第 ${page - this.manifest.pageOffset} 页`);
     } finally { this.busy = false; }
   }
 
@@ -510,7 +511,7 @@ export class World {
   // ---------- 每帧 ----------
   _dropBlock() {
     const b = this.block; if (!b) return;
-    b.blk.group.removeFromParent(); b.blk.group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); this.block = null;
+    b.blk.group.removeFromParent(); b.blk.group.traverse((o) => { o.geometry?.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m?.dispose?.()); }); this.block = null;
     const cam = this.stage.camera; if (cam.fov !== b.fov) { cam.fov = b.fov; cam.updateProjectionMatrix(); }
   }
 

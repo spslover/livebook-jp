@@ -17,7 +17,11 @@ const manifests = new Map();          // 同一页里每本书只取一次（书
 export const getManifest = async (id) => {
   if (OFF) return OFF.books[id];
   if (!/^[a-z0-9-]+$/.test(id) || !books[id]) throw new Error('unknown book: ' + id);          // id 会拼进请求地址：只接受已登记的书、只允许安全字符
-  if (!manifests.has(id)) manifests.set(id, fetch(`${books[id].base}book.json`).then((r) => r.json()));
+  if (!manifests.has(id)) {
+    manifests.set(id, fetch(`${books[id].base}book.json`)
+      .then((r) => { if (!r.ok) throw new Error(`manifest HTTP ${r.status}`); return r.json(); })
+      .catch((err) => { manifests.delete(id); throw err; }));
+  }
   return manifests.get(id);
 };
 /** 网站上的文件地址（封面、作者小签的图）；离线版换成打包好的那份 */
@@ -80,8 +84,10 @@ const bookPaths = new Map([
   ['dili-xb1', '/geography/pep/selective-compulsory-1'],
   ['dili-xb2', '/geography/pep/selective-compulsory-2'],
   ['shuxue-7s', '/math/pep/grade-7-vol-1'],
+  ['shuxue-7x', '/math/pep/grade-7-vol-2'],
   ['shuxue-8s', '/math/pep/grade-8-vol-1'],
   ['shuxue-8x', '/math/pep/grade-8-vol-2'],
+  ['shuxue-9s', '/math/pep/grade-9-vol-1'],
 ]);
 
 export const bookHref = (id) => OFFLINE ? `?book=${id}` : bookPaths.get(id) ?? `/?book=${id}`;          // 还没定路径的书：照旧用 ?book=
@@ -94,10 +100,11 @@ export function currentBookId() {
     if (!OFFLINE && path === bookPath) return BOOK_IDS.includes(id) ? id : null;          // 线上没放的书：回书桌
   }
   const id = legacy.get('book');
+  if (!id || !BOOK_IDS.includes(id)) return null;
   if (!OFFLINE && bookPaths.has(id)) {
     legacy.delete('book');
     const query = legacy.toString();
     history.replaceState(history.state, '', bookHref(id) + (query ? '?' + query : '') + location.hash);
   }
-  return id && BOOK_IDS.includes(id) ? id : null;
+  return id;
 }

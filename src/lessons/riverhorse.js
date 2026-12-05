@@ -9,6 +9,7 @@
 //   别的地方为什么都更远？把马牵到别处 C′：AC′、C′B′ 两条边转到 AB′ 上接起来，比 AB′ 长出一截（重拍 2：三角形两边的和大于第三边）；
 //   C 这个点还有什么特别？牵回 C：∠1 = ∠2（重拍 3：一束光从 A 射到 C 再反射到 B——光行最速原理）→ 答开头的问题。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { add, sub, mul, unit, dist, clamp, lerp, easeOut } from './kit/sheet.js';
 import { mathActionCue } from './kit/mathActionCue.js';
 import { draggable } from './kit/interact.js';
@@ -305,7 +306,7 @@ export default {
     document.head.append(css);
     let boardEl = null, lastH = ''; const rows = [];
     const reveal = (r) => { const body = boardEl?.closest('.p-body'); if (!body) return; setTimeout(() => { const rb = r.getBoundingClientRect(), bb = body.getBoundingClientRect(); if (rb.bottom > bb.bottom - 14) body.scrollBy({ top: rb.bottom - bb.bottom + 28, behavior: 'smooth' }); }, 80); };          // 新的一行在面板下面看不见：面板自己滚上来
-    const board = (html, key = '') => { const r = document.createElement('div'); r.className = 'rb-row'; r.innerHTML = html; r.dataset.k = key; rows.push(r); for (const o of rows) o.classList?.remove('fresh'); if (boardEl) { boardEl.append(r); requestAnimationFrame(() => { r.classList.add('in', 'fresh'); reveal(r); }); } return r; };
+    const board = (html, key = '') => { const r = document.createElement('div'); r.className = 'rb-row'; r.innerHTML = tHTML(html); r.dataset.k = key; rows.push(r); for (const o of rows) o.classList?.remove('fresh'); if (boardEl) { boardEl.append(r); requestAnimationFrame(() => { r.classList.add('in', 'fresh'); reveal(r); }); } return r; };
     board.h = (title) => { if (title === lastH) return; lastH = title; const r = document.createElement('div'); r.className = 'rb-h'; r.textContent = title; rows.push(r); if (boardEl) { boardEl.append(r); requestAnimationFrame(() => { r.classList.add('in'); reveal(r); }); } };
     const i = (s) => `<i>${s}</i>`;
 

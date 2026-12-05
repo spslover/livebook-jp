@@ -37,12 +37,14 @@ export function registerDictEn(dict) {
   fragsEn = null; cacheEn.clear();
 }
 
+const BAD_FRAG = /\$\{|^\s*:\s*['"`]/;
+
 function buildFrags() {
-  frags = [...exact.keys()].filter((z) => charN(z) >= 2).sort((a, b) => b.length - a.length);
+  frags = [...exact.keys()].filter((z) => charN(z) >= 2 && !BAD_FRAG.test(z)).sort((a, b) => b.length - a.length);
 }
 
 function buildFragsEn() {
-  fragsEn = [...exactEn.keys()].filter((z) => charN(z) >= 2).sort((a, b) => b.length - a.length);
+  fragsEn = [...exactEn.keys()].filter((z) => charN(z) >= 2 && !BAD_FRAG.test(z)).sort((a, b) => b.length - a.length);
 }
 
 /** 中文 → 日文：先精确匹配，匹配不到就按碎片替换（动态拼出来的文本） */
@@ -93,6 +95,7 @@ export function T(s) {
 export function tHTML(s) {
   if (lang === 'zh' || typeof s !== 'string') return s;
   if (lang === 'en') return ten(s);
+  if (s.includes('class="t-ja"')) return s;
   const ja = tja(s);
   if (lang === 'ja') return ja;
   return ja === s ? s : s + '<span class="t-ja">' + ja + '</span>';

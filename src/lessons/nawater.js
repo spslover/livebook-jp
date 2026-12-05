@@ -1,6 +1,7 @@
 // 人教版必修第一册 p36 图2-4。质量守恒 + 表面退缩 + 集总热量教学模型。
 // 原页 hi/040.jpg；结论 hi/041.jpg = PyMuPDF doc[41]（仓库页序从 0 算）。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { draggable, clamp } from './kit/interact.js';
 import { chemBeaker } from './kit/chem.js';
 import { water2, bubble2, flame2 } from './kit/chemfx.js';
@@ -267,7 +268,7 @@ export default {
 
     const comparePrediction = () => {
       if (!W || S.demo) return;
-      const i = W.ui.prediction(); W.compare.innerHTML = `<div><b>我的预测</b>　${i == null ? '没有先猜' : OPTIONS[i]}</div><div><b>实际结论</b>　NaOH 和 H₂${i == null ? '' : i === 0 ? ' · 与预测一致' : ' · 和预测不同'}</div>`; W.compare.hidden = false;
+      const i = W.ui.prediction(); W.compare.innerHTML = `<div>${tHTML(`<b>我的预测</b>　${i == null ? '没有先猜' : OPTIONS[i]}`)}</div><div>${tHTML(`<b>实际结论</b>　NaOH 和 H₂${i == null ? '' : i === 0 ? ' · 与预测一致' : ' · 和预测不同'}`)}</div>`; W.compare.hidden = false;
     };
     function apply() {
       for (const [key, obj] of Object.entries(tools)) { obj.position.copy(V(...S.tools[key].pos)); obj.rotation.set(0, 0, 0); }

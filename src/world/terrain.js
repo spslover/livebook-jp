@@ -42,7 +42,7 @@ export function loadTerrain(def) {
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     def.E = E; def.n = n; def.tex = tex;
     return def;
-  }));
+  }).catch((e) => { def.ready = null; throw e; }));
 }
 
 /** 当地平面上的一点（东 x、北 y，km，以地形中心为原点）的高程（米），双线性 */

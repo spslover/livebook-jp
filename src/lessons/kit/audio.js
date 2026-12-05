@@ -1,8 +1,12 @@
 // 真的声音：Web Audio。浏览器要求用户点过页面才能出声，实验里的按钮点击正好满足。
 let ctx = null;
 export function audio() {
-  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-  if (ctx.state === 'suspended') ctx.resume();
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) throw new Error('AudioContext unsupported');
+    ctx = new AC();
+  }
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
   return ctx;
 }
 

@@ -8,6 +8,7 @@
 //   2. 假如这一片全是海洋：气压带呈带状分布，只随季节南北挪一点，东岸那里的风不会冬夏倒过来。
 // 数据：kit/monsoon.js（tools/geo/monsoon_check.mjs 核对课本说法）。教学示意：大陆和大洋是理想化的，不是真实地图；气压、风速是示意。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { seg, buttons, note } from './kit/ui.js';
 import { canvasTex } from './kit/props.js';
 import { h } from '../ui/Panel.js';
@@ -221,7 +222,7 @@ export default {
       if (S.guess != null && wm) rows.push(h('div', { class: 'tl-row' }, h('small', {}, `你猜：${ASK[1][S.guess]}　实际：冷高压（陆地降温比海洋快）`)));
       W.log.replaceChildren(...rows);
       const m = mi(), cw = cityWeather(m, S.land);
-      W.read.innerHTML = `现在 <b>${MON[m]}</b>${S.land ? `，大陆比海洋${landT(m) - seaT(m) < -0.3 ? '冷得多' : landT(m) - seaT(m) > 0.3 ? '热得多' : '差不多'}` : '，假如全是海洋'}；东岸吹 <b>${cw.name}</b><br><small>等压线、风都是示意，只用来比较</small>`;
+      W.read.innerHTML = tHTML(`现在 <b>${MON[m]}</b>${S.land ? `，大陆比海洋${landT(m) - seaT(m) < -0.3 ? '冷得多' : landT(m) - seaT(m) > 0.3 ? '热得多' : '差不多'}` : '，假如全是海洋'}；东岸吹 <b>${cw.name}</b><br><small>等压线、风都是示意，只用来比较</small>`);
       if (wm && sm && (bw || bs)) W.ui.unlock();
     };
 

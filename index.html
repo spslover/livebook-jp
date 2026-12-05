@@ -16,6 +16,7 @@
         if (S.getItem('livebook.homeFrom') && location.search.indexOf('book=') < 0) d.classList.add('to-home');
         if (!snap) return;
         S.removeItem('livebook.snap');
+        if (!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(snap)) return;
         d.classList.add('snap');
         var st = document.createElement('style'), block = location.hash.indexOf('via=block') >= 0;          // 从地理世界切出一块地形进来：等书里准备好的这一会儿，画面接着慢慢推近（不停在一张静止的图上），书里按推近了多少摆镜头（window.__snapScale）
         st.textContent = 'html.snap::after{content:"";position:fixed;inset:0;z-index:1000;pointer-events:none;background:#e9e1d3 url("' + snap + '") center/100% 100% no-repeat;transition:opacity ' + (block ? '.34s' : '.28s') + ' ease' + (block ? ';animation:snap-push 2.6s cubic-bezier(.45,0,.55,1) forwards}@keyframes snap-push{to{transform:scale(1.05)}' : '') + '}html.snap.snap-out::after{opacity:0}';
@@ -101,12 +102,13 @@
           if (ios || !phone) tips.push('iPhone、iPad：系统升级到 iOS 15 以上，用 Safari 或 Chrome。');
           if (android || !phone) tips.push('安卓手机：用 Chrome 或手机自带的浏览器。');
         }
-        var diag = '{"page":"' + location.href.slice(0, 200) + '","why":"' + kind + '","browser":"' + ua.replace(/"/g, "'") + '","viewport":"' + innerWidth + 'x' + innerHeight + '@' + (window.devicePixelRatio || 1) + '","error":"' + String(detail || '').replace(/"/g, "'").slice(0, 300) + '"}';
+        var diag = JSON.stringify({ page: location.href.slice(0, 200), why: kind, browser: ua, viewport: innerWidth + 'x' + innerHeight + '@' + (window.devicePixelRatio || 1), error: String(detail || '').slice(0, 300) });
         var tell = FORM + '?prefill_' + encodeURIComponent('反馈来源') + '=' + encodeURIComponent('打不开：' + why) + '&hide_' + encodeURIComponent('反馈来源') + '=1&prefill_' + encodeURIComponent('诊断信息') + '=' + encodeURIComponent(diag) + '&hide_' + encodeURIComponent('诊断信息') + '=1';
         if (!document.getElementById('fail-css')) { var st = document.createElement('style'); st.id = 'fail-css'; st.textContent = css; document.head.appendChild(st); }
         var el = document.createElement('div'); el.className = 'fail-card' + (inLoader ? '' : ' float'); el.setAttribute('role', 'alert');
         el.innerHTML = (inLoader ? '' : '<button class="x" aria-label="关上">×</button>') + '<h2>' + (kind === 'slow' ? '还在打开…' : inLoader ? '没能打开' : '有些内容没能打开') + '</h2><p class="why">' + why + '</p><ul><li>' + tips.join('</li><li>') + '</li></ul>'
-          + '<div class="acts"><button class="re">刷新再试</button><a class="tell" target="_blank" rel="noopener" href="' + tell + '">告诉我</a></div>' + (detail ? '<small>' + String(detail).replace(/[<>&]/g, '').slice(0, 200) + '</small>' : '');
+          + '<div class="acts"><button class="re">刷新再试</button><a class="tell" target="_blank" rel="noopener" href="' + tell + '">告诉我</a></div>';
+        if (detail) { var sm = document.createElement('small'); sm.textContent = String(detail).slice(0, 200); el.appendChild(sm); }
         el.querySelector('.re').onclick = function () { location.reload(); };
         var x = el.querySelector('.x'); if (x) x.onclick = function () { el.parentNode.removeChild(el); };
         if (inLoader) { var m = loader.querySelector('.loader-msg'), b = loader.querySelector('.loader-bar'); if (kind !== 'slow') { if (m) m.style.display = 'none'; if (b) b.style.display = 'none'; } loader.appendChild(el); }

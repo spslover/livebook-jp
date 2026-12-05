@@ -8,6 +8,7 @@
 //   3. 拖时间（风化、侵蚀）：抬升的岩块被风化侵蚀成陡峭的山；断层沿线岩石破碎，发育成沟谷、河流；下降的岩块里堆起泥沙，成了平原。
 // 教学示意：竖直方向夸大了，位移和演化阶段未作真实尺度标定；位移、岩层厚度都是示意。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { seg, slider, buttons, note } from './kit/ui.js';
 import { canvasTex } from './kit/props.js';
@@ -234,14 +235,14 @@ export default {
         const tops = [0.022 * d, -0.016 * d, 0];
         [[XL, F1], [F1, F2], [F2, XR]].forEach(([a, b], i) => { let y = 0; for (let k = 0; k < LAYERS.length; k++) { const t = LAYERS[k][1]; g.fillStyle = '#' + LAYERS[k][0].toString(16).padStart(6, '0'); g.fillRect(PX(a) + 1, PY(y + t + tops[i] + 0.016), PX(b) - PX(a) - 2, PY(y + tops[i] + 0.016) - PY(y + t + tops[i] + 0.016)); y += t; } });
         if (S.broken) { g.strokeStyle = '#2a3140'; g.setLineDash([4, 3]); for (const x of [F1, F2]) { g.beginPath(); g.moveTo(PX(x), 20); g.lineTo(PX(x), hh - 16); g.stroke(); } g.setLineDash([]); }
-        W.read.innerHTML = S.broken ? `已经断开：西边抬升 <b>${(0.022 * d / H0).toFixed(2)} 倍初始岩层总厚度</b>，中间下降 <b>${(0.016 * d / H0).toFixed(2)} 倍</b>（相对位移示意）<br><small>同一层岩层在断层两侧错开了：这就是断层</small>` : `${S.s < 0.05 ? '还没用力' : `岩层被拉紧了（离断开还差 ${Math.max(0, 100 - Math.round((S.s / BREAK) * 100))}%）`}<br><small>力超过岩层能承受的程度，才会断开</small>`;
+        W.read.innerHTML = tHTML(S.broken ? `已经断开：西边抬升 <b>${(0.022 * d / H0).toFixed(2)} 倍初始岩层总厚度</b>，中间下降 <b>${(0.016 * d / H0).toFixed(2)} 倍</b>（相对位移示意）<br><small>同一层岩层在断层两侧错开了：这就是断层</small>` : `${S.s < 0.05 ? '还没用力' : `岩层被拉紧了（离断开还差 ${Math.max(0, 100 - Math.round((S.s / BREAK) * 100))}%）`}<br><small>力超过岩层能承受的程度，才会断开</small>`);
       } else {
         g.fillText('从上往下看：公路、小河错开了多少', 8, 16);
         const off = 0.05 * d * S.hdir, PX = (x) => 12 + ((x - XL) / (XR - XL)) * (w - 24), mid = hh / 2;
         g.fillStyle = '#d9cfb8'; g.fillRect(12, 24, w - 24, hh - 40); g.strokeStyle = '#2a3140'; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(12, mid); g.lineTo(w - 12, mid); g.stroke(); g.setLineDash([]);
         g.fillStyle = '#6b6e75'; g.fillRect(PX(-0.064), 24, PX(-0.056) - PX(-0.064), mid - 24); g.fillRect(PX(-0.064 + off), mid, PX(-0.056) - PX(-0.064), hh - 16 - mid);
         g.fillStyle = '#5f9fcc'; g.fillRect(PX(0.065), 24, PX(0.075) - PX(0.065), mid - 24); g.fillRect(PX(0.065 + off), mid, PX(0.075) - PX(0.065), hh - 16 - mid);
-        W.read.innerHTML = S.broken ? `已经断开：水平错开 <b>${(0.05 * d / (XR - XL)).toFixed(2)} 倍初始地块宽度</b>（相对位移示意）<br><small>断层两侧的岩块沿断层水平移动</small>` : `${S.s < 0.05 ? '还没用力' : `岩层被推得绷紧了（离断开还差 ${Math.max(0, 100 - Math.round((S.s / BREAK) * 100))}%）`}<br><small>力超过岩层能承受的程度，才会断开</small>`;
+        W.read.innerHTML = tHTML(S.broken ? `已经断开：水平错开 <b>${(0.05 * d / (XR - XL)).toFixed(2)} 倍初始地块宽度</b>（相对位移示意）<br><small>断层两侧的岩块沿断层水平移动</small>` : `${S.s < 0.05 ? '还没用力' : `岩层被推得绷紧了（离断开还差 ${Math.max(0, 100 - Math.round((S.s / BREAK) * 100))}%）`}<br><small>力超过岩层能承受的程度，才会断开</small>`);
       }
     };
     const currentStatus = () => {

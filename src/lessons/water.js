@@ -9,6 +9,7 @@
 //   3. 侧栏记着海洋“流进”和“蒸发走”的水：分别统计源水体取出、回海、入湖、土壤暂存和在途水，核对收支。
 // 教学示意：竖直方向夸大了，时间加快了；各环节的比例是示意，只用来比较。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { seg, buttons, note } from './kit/ui.js';
 import { canvasTex } from './kit/props.js';
 import { h } from '../ui/Panel.js';
@@ -173,7 +174,7 @@ export default {
       let x = 10; for (const [, v, color] of parts) { g.fillStyle = color; g.fillRect(x, 28, (w - 20) * v, 16); x += (w - 20) * v; }
       g.font = '12px "PingFang SC", sans-serif'; parts.forEach(([name, v, color], i) => { const xx = 8 + (i % 2) * 155, yy = 60 + Math.floor(i / 2) * 24; g.fillStyle = color; g.fillRect(xx, yy - 5, 8, 10); g.fillStyle = '#3a3226'; g.fillText(`${name} ${(v * 100).toFixed(1)}%`, xx + 12, yy); });
       const q = sim.S, { transit, error } = sim.balance();
-      W.read.innerHTML = `${cy.name}（独立情境）：${cy.text}<br>期初在途水为0；源水体蒸发 ${q.emitted} 粒 = 回海 ${q.cnt.in} + 入湖 ${q.lake} + 土壤暂存 ${q.soil} + 在途 ${transit}（差额 ${error}）<br>海洋收支：收入 ${q.cnt.in}，蒸发支出 ${q.cnt.out}；湖泊累计入水 ${q.lake} 粒。<br><small>上图按实际降雨覆盖范围计算假设比例；每粒水是示意。下渗仅一部分补给地下水，本页假设一半暂存土壤，省略其后续利用、蒸发及真实储水时长。</small>`;
+      W.read.innerHTML = tHTML(`${cy.name}（独立情境）：${cy.text}<br>期初在途水为0；源水体蒸发 ${q.emitted} 粒 = 回海 ${q.cnt.in} + 入湖 ${q.lake} + 土壤暂存 ${q.soil} + 在途 ${transit}（差额 ${error}）<br>海洋收支：收入 ${q.cnt.in}，蒸发支出 ${q.cnt.out}；湖泊累计入水 ${q.lake} 粒。<br><small>上图按实际降雨覆盖范围计算假设比例；每粒水是示意。下渗仅一部分补给地下水，本页假设一半暂存土壤，省略其后续利用、蒸发及真实储水时长。</small>`);
     };
     const drawLog = () => {
       if (!W) return;

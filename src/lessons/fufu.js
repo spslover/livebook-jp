@@ -14,6 +14,7 @@
 //   往前摇，七辆车的东西向坐标同时为 0（重拍 4）→ 法则 → 答（胶片倒回 2 秒前，车在东边 6 米）。
 // 史实：元代朱世杰《算学启蒙》（1299）总括·明乘除段：“同名相乘为正，异名相乘为负。”（据国家图书馆藏本第一册《总括》第六叶）
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { clamp, lerp, easeOut } from './kit/sheet.js';
 import { mathActionCue } from './kit/mathActionCue.js';
 import { draggable } from './kit/interact.js';
@@ -330,7 +331,7 @@ export default {
     document.head.append(css);
     let boardEl = null, lastH = ''; const rows = [];
     const reveal = (r) => { const body = boardEl?.closest('.p-body'); if (!body) return; setTimeout(() => { const rb = r.getBoundingClientRect(), bb = body.getBoundingClientRect(); if (rb.bottom > bb.bottom - 14) body.scrollBy({ top: rb.bottom - bb.bottom + 28, behavior: 'smooth' }); }, 80); };
-    const board = (html, key = '') => { const r = document.createElement('div'); r.className = 'fb-row'; r.innerHTML = html; r.dataset.k = key; rows.push(r); for (const o of rows) o.classList?.remove('fresh'); if (boardEl) { boardEl.append(r); requestAnimationFrame(() => { r.classList.add('in', 'fresh'); reveal(r); }); } return r; };
+    const board = (html, key = '') => { const r = document.createElement('div'); r.className = 'fb-row'; r.innerHTML = tHTML(html); r.dataset.k = key; rows.push(r); for (const o of rows) o.classList?.remove('fresh'); if (boardEl) { boardEl.append(r); requestAnimationFrame(() => { r.classList.add('in', 'fresh'); reveal(r); }); } return r; };
     board.h = (title) => { if (title === lastH) return; lastH = title; const r = document.createElement('div'); r.className = 'fb-h'; r.textContent = title; rows.push(r); if (boardEl) { boardEl.append(r); requestAnimationFrame(() => { r.classList.add('in'); reveal(r); }); } };
     const eqH = (v, t) => `<span class="eq"><span class="b">${FAC(v)}</span> × <span class="t">${FAC(t)}</span> = <span class="g">${NUM(v * t)}</span></span>`;
     const eqList = (pairs) => pairs.map(([v, t]) => eqH(v, t)).join('，');
@@ -399,7 +400,7 @@ export default {
       if (t >= 0) { if (!S.rowA) { board.h('思考（1）'); S.rowA = board('', 's1'); } S.rowA.innerHTML = `<span class="n">1</span>${eqList([[3, 3], ...pos.filter((r) => r.t < 3).map((r) => [3, r.t])])}`;
         if (t === 0) caption('3 × 0 = 0：车正好在摄影机前', '再往回放，车在哪儿？', t); else caption(`3 × ${t} = ${3 * t}`, `往回放 1 秒，车往西退 3 米`, t); return; }
       if (!S.rowB) { S.rowB = board('', 's1n'); S.punchAt = now(); flash(V3(3 * t, LY + 0.05, ZE), GOLD); sfx.ding(1180, { gain: 0.06 }); caption('3 × (−1) = −3', '1 秒前，车还没到摄影机，在西边 3 米', t); }
-      S.rowB.innerHTML = `随着<span class="t">后一乘数</span>逐次递减 1，<span class="g">积</span>逐次递减 3。要使这个规律在引入负数后仍然成立，那么应有：${eqList(neg.map((r) => [3, r.t]))}`;
+      S.rowB.innerHTML = tHTML(`随着<span class="t">后一乘数</span>逐次递减 1，<span class="g">积</span>逐次递减 3。要使这个规律在引入负数后仍然成立，那么应有：${eqList(neg.map((r) => [3, r.t]))}`);
       if (t <= -2 && t > -3) caption(`3 × (−2) = −6`, '2 秒前，在西边 6 米', t);
       if (t === -3) { S.step = 's1done'; S.held = ''; S.t = t; caption('到了负数，规律照样成立', '随着后一乘数逐次递减 1，积逐次递减 3'); prompt('');
         later(2200, () => { S.step = 's2w'; S.rec = []; S.rowA = S.rowB = null; S.wind = { t0: now(), from: S.t, to: 3, dur: 1.3, then: s2Start }; sfx.whoosh({ dur: 1.2, freq: 700, gain: 0.04 }); caption('要是速度变了呢？', '胶片停在 3 秒，把速度一点点调小'); }); }
@@ -413,7 +414,7 @@ export default {
       if (v >= 0) { if (!S.rowA) { board.h('思考（2）'); S.rowA = board('', 's2'); } S.rowA.innerHTML = `<span class="n">2</span>${eqList([[3, 3], ...pos.filter((u) => u < 3).map((u) => [u, 3])])}`;
         if (v === 0) caption('0 × 3 = 0：车停着不动', '速度再小呢？', 3); else caption(`${v} × 3 = ${3 * v}`, `每秒少走 1 米，3 秒少走 3 米`, 3); return; }
       if (!S.rowB) { S.rowB = board('', 's2n'); flash(V3(3 * v, LY + 0.05, ZE), GOLD); sfx.ding(1250, { gain: 0.06 }); caption('(−1) × 3 = −3', '往西开，3 秒后在摄影机西边 3 米', 3); }
-      S.rowB.innerHTML = `随着<span class="b">前一乘数</span>逐次递减 1，<span class="g">积</span>逐次递减 3。要使这个规律在引入负数后仍然成立，那么应有：${eqList(neg.map((u) => [u, 3]))}`;
+      S.rowB.innerHTML = tHTML(`随着<span class="b">前一乘数</span>逐次递减 1，<span class="g">积</span>逐次递减 3。要使这个规律在引入负数后仍然成立，那么应有：${eqList(neg.map((u) => [u, 3]))}`);
       if (v === -2) caption('(−2) × 3 = −6', '往西开得更快，3 秒后在西边 6 米', 3);
       if (v === -3 && S.step === 's2') { S.step = 's2done'; S.held = ''; prompt('');
         later(900, () => { board.h('归纳'); board(`<span class="n">3</span>正数乘正数，积为正数；正数乘负数，积为负数；负数乘正数，积也为负数。积的绝对值等于乘数的绝对值的积。`, 'sum1'); caption('正数乘负数、负数乘正数，积为负数', '积的绝对值等于乘数的绝对值的积'); });
@@ -423,10 +424,10 @@ export default {
     // 思考（3）：往西开的车往回放
     function s3Frame(t) {
       const pos = S.rec.filter((r) => r.t > 0).sort((p, q) => q.t - p.t), rest = S.rec.filter((r) => r.t <= 0).sort((p, q) => q.t - p.t);
-      if (t > 0) { if (!S.rowA) { board.h('思考（3）'); S.rowA = board('', 's3'); } S.rowA.innerHTML = `<span class="n">4</span>${eqList(pos.map((r) => [r.v, r.t]))}${pos.length > 1 ? '：随着<span class="t">后一乘数</span>逐次递减 1，<span class="g">积</span>逐次增加 3' : ''}`;
+      if (t > 0) { if (!S.rowA) { board.h('思考（3）'); S.rowA = board('', 's3'); } S.rowA.innerHTML = tHTML(`<span class="n">4</span>${eqList(pos.map((r) => [r.v, r.t]))}${pos.length > 1 ? '：随着<span class="t">后一乘数</span>逐次递减 1，<span class="g">积</span>逐次增加 3' : ''}`);
         if (t < 3) caption(`${FAC(S.v)} × ${t} = ${NUM(S.v * t)}`, '往回放 1 秒，车往东退 3 米', t); return; }
       if (!S.rowB) S.rowB = board('', 's3n');
-      S.rowB.innerHTML = `按照上述规律：${eqList(rest.map((r) => [r.v, r.t]))}`;
+      S.rowB.innerHTML = tHTML(`按照上述规律：${eqList(rest.map((r) => [r.v, r.t]))}`);
       if (t === 0) { caption('(−3) × 0 = 0：车正好在摄影机前', '再往回 1 秒，它在摄影机哪一边？', t); return; }
       if (t === -1 && !S.punch3) { S.punch3 = true; flash(V3(3, LY + 0.05, ZE), GOLD); later(160, () => flash(V3(3, LY + 0.05, ZE), BLUE, 0.6, 1.6)); sfx.ding(1320, { gain: 0.07 }); caption('(−3) × (−1) = 3', '1 秒前，它在摄影机东边 3 米', t); }
       if (t === -2) caption('(−3) × (−2) = 6', '2 秒前，它在东边 6 米', t);

@@ -9,6 +9,7 @@
 // 2017年沿岸事件依据：https://enfen.imarpe.gob.pe/download/informe-tecnico-el-nino-costero-2017/
 // 环流减弱、强事件可能反转依据：https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/impacts/warm_impacts.shtml
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { seg, buttons, note } from './kit/ui.js';
 import { canvasTex } from './kit/props.js';
 import { airLabel, faceLabel, noteBadge } from './kit/labels.js';
@@ -180,7 +181,7 @@ export default {
       g.textAlign = 'left'; g.fillText('西', L, hh - 10); g.textAlign = 'right'; g.fillText('东', R, hh - 10);
       const line = (a, dash, cl, wd) => { g.save(); g.setLineDash(dash); g.strokeStyle = cl; g.lineWidth = wd; g.beginPath(); for (let i = 0; i <= 60; i++) { const u = -1 + (2 * i) / 60, x = PX(u), y = PY(sst(u, a)); if (i) g.lineTo(x, y); else g.moveTo(x, y); } g.stroke(); g.restore(); };
       line(0, [4, 3], 'rgba(60,60,60,0.5)', 1.5); line(S.a, [], '#c4462e', 2.4);
-      W.read.innerHTML = `<b>${stateName(S.a)}</b>：西部 ${west(S.a).toFixed(1)}℃，中东部 ${east(S.a).toFixed(1)}℃，东西温差 <b>${diff(S.a).toFixed(1)}℃</b>（正常年份约 ${diff(0).toFixed(1)}℃）<br><small>海温和状态阈值是示意；${circulation(S.a)}</small>`;
+      W.read.innerHTML = tHTML(`<b>${stateName(S.a)}</b>：西部 ${west(S.a).toFixed(1)}℃，中东部 ${east(S.a).toFixed(1)}℃，东西温差 <b>${diff(S.a).toFixed(1)}℃</b>（正常年份约 ${diff(0).toFixed(1)}℃）<br><small>海温和状态阈值是示意；${circulation(S.a)}</small>`);
     };
     const drawLog = () => {
       if (!W) return;

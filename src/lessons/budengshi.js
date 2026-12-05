@@ -12,6 +12,7 @@
 //   乘 −2：2a、2b 翻过 0（两道套在一起的弧，外面那道落得更低）→ 性质3；除以 −2 就是乘 −1/2，一样倒过来；
 //   答：−2a < −2b（不等式的性质3）。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { clamp, lerp, easeOut } from './kit/sheet.js';
 import { mathActionCue } from './kit/mathActionCue.js';
@@ -327,7 +328,7 @@ export default {
     document.head.append(css);
     let boardEl = null, lastH = ''; const rows = [];
     const reveal = (r) => { const body = boardEl?.closest('.p-body'); if (!body) return; setTimeout(() => { const rb = r.getBoundingClientRect(), bb = body.getBoundingClientRect(); if (rb.bottom > bb.bottom - 14) body.scrollBy({ top: rb.bottom - bb.bottom + 28, behavior: 'smooth' }); }, 80); };
-    const board = (html, key = '') => { const r = document.createElement('div'); r.className = 'bd-row'; r.innerHTML = html; r.dataset.k = key; rows.push(r); for (const o of rows) o.classList?.remove('fresh'); if (boardEl) { boardEl.append(r); requestAnimationFrame(() => { r.classList.add('in', 'fresh'); reveal(r); }); } return r; };
+    const board = (html, key = '') => { const r = document.createElement('div'); r.className = 'bd-row'; r.innerHTML = tHTML(html); r.dataset.k = key; rows.push(r); for (const o of rows) o.classList?.remove('fresh'); if (boardEl) { boardEl.append(r); requestAnimationFrame(() => { r.classList.add('in', 'fresh'); reveal(r); }); } return r; };
     board.h = (title) => { if (title === lastH) return; lastH = title; const r = document.createElement('div'); r.className = 'bd-h'; r.textContent = title; rows.push(r); if (boardEl) { boardEl.append(r); requestAnimationFrame(() => { r.classList.add('in'); reveal(r); }); } };
     const I = (s) => `<i>${s}</i>`, Ag = `<span class="g">${I('a')}</span>`, Bb = `<span class="b">${I('b')}</span>`;
 

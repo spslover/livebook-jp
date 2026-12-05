@@ -9,6 +9,7 @@
 //   点大正方形“开方”：边长 8，x + 5 = ±8，降次成两个一次方程，x = 3（重拍 3）；
 //   拖大正方形的角改一次项系数：缺角总是 (一次项系数的一半)²；拖到课本的 x² + 6x + 4 = 0：两边同时加 (6/2)²，即 9（重拍 4）→ 配方法 → 答。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { add, sub, mul, unit, dist, clamp, lerp, easeOut } from './kit/sheet.js';
 import { mathActionCue } from './kit/mathActionCue.js';
 import { draggable } from './kit/interact.js';
@@ -210,7 +211,7 @@ export default {
     document.head.append(css);
     let boardEl = null, lastH = ''; const rows = [];
     const reveal = (r) => { const body = boardEl?.closest('.p-body'); if (!body) return; setTimeout(() => { const rb = r.getBoundingClientRect(), bb = body.getBoundingClientRect(); if (rb.bottom > bb.bottom - 14) body.scrollBy({ top: rb.bottom - bb.bottom + 28, behavior: 'smooth' }); }, 80); };
-    const board = (html, key = '') => { const r = document.createElement('div'); r.className = 'pr'; r.innerHTML = html; if (key) r.dataset.k = key; rows.push(r); for (const o of rows) o.classList?.remove('fresh'); if (boardEl) { boardEl.append(r); requestAnimationFrame(() => { r.classList.add('in', 'fresh'); reveal(r); }); } return r; };
+    const board = (html, key = '') => { const r = document.createElement('div'); r.className = 'pr'; r.innerHTML = tHTML(html); if (key) r.dataset.k = key; rows.push(r); for (const o of rows) o.classList?.remove('fresh'); if (boardEl) { boardEl.append(r); requestAnimationFrame(() => { r.classList.add('in', 'fresh'); reveal(r); }); } return r; };
     board.h = (title) => { if (title === lastH) return; lastH = title; const r = document.createElement('div'); r.className = 'ph'; r.textContent = title; rows.push(r); if (boardEl) { boardEl.append(r); requestAnimationFrame(() => { r.classList.add('in'); reveal(r); }); } };
     const i = (s) => `<i>${s}</i>`;
     const x2 = `<span class="x2">${i('x')}²</span>`;

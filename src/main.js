@@ -84,11 +84,17 @@ const BOOK_ID = currentBookId();
  * 打开一本书。从书架上拿书进来时不重新加载页面：沿用同一个舞台（stage），书架那本书已经放大落在书桌上、镜头也已经就位；
  * 这边的书先藏着，封面贴图好了再露出来，然后调 handoff()——书架那边把自己那本收走。两本书一模一样大、同一个位置，看不出换过。
  */
+const parsePage = (raw) => {
+  if (raw == null || raw === '') return null;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 0 ? n : null;
+};
+
 async function bootBook(id, { stage = null, handoff = null } = {}) {
   const content = getBook(id);
   const manifest = await getManifest(content.id);
   $('#book-title').textContent = T(content.full);
-  document.title = `活页课本 · ${content.full}`;
+  document.title = `${T('活页课本')} · ${T(content.full)}`;
 
   stage ||= new Stage($('#c'));
   const source = await createPageSource(content, manifest);
@@ -133,7 +139,8 @@ async function bootBook(id, { stage = null, handoff = null } = {}) {
   // 没有原书页（占位页）时，不停在封面：直接翻开一张活页（有书签就翻开书签那里或之后的第一张，没有就第一张）
   const spotsInOrder = [...content.spots].sort((a, b) => a.page - b.page);
   const autoSpot = source.kind === 'placeholder' && !world ? (spotsInOrder.find((x) => x.page >= (bookmark.get(content.id) ?? 0)) || spotsInOrder[0]) : null;          // 地理的地球主探索：打开就是地球目录，不自动翻开活页
-  const startPage = q0.has('live') ? content.spots.find((x) => x.lesson === q0.get('live'))?.page : q0.has('p') ? Number(q0.get('p')) : autoSpot ? autoSpot.page : world ? 3 : bookmark.get(content.id);
+  const qPage0 = parsePage(q0.get('p'));
+  const startPage = q0.has('live') ? content.spots.find((x) => x.lesson === q0.get('live'))?.page : qPage0 != null ? qPage0 : autoSpot ? autoSpot.page : world ? 3 : bookmark.get(content.id);
   const firstPages = [...new Set([0, 1, 2, 3, 4, ...(startPage != null ? book.turnPages(book.leafForPage(startPage), 0) : [])])];
   if (startPage != null) textures.want(book.turnPages(book.leafForPage(startPage), 0).slice(-2));          // 目的地那个跨页的高清图也先要
   if (world && q0.get('via') === 'block') world.preloadBlock(q0.get('place'));          // 从地理世界切出一块地形进来：那块地形的高程和影像（浏览器里已经有了）先解开，和书页一起准备
@@ -213,7 +220,10 @@ async function bootBook(id, { stage = null, handoff = null } = {}) {
 
   // ---------- 目录 / 这本书的活页 ----------
   const drawer = $('#drawer');
+  let drawerKind = null;
+  const closeDrawer = () => { drawer.hidden = true; drawerKind = null; };
   const openDrawer = (kind) => {
+    drawerKind = kind;
     const body = $('#drawer-body');
     body.innerHTML = '';
     const off = manifest.pageOffset;
@@ -221,11 +231,11 @@ async function bootBook(id, { stage = null, handoff = null } = {}) {
       $('#drawer-title').textContent = T('目录');
       const livePages = new Map(content.spots.map((s) => [s.page, s]));
       for (const ch of manifest.chapters) {
-        body.append(h('div', { class: 'toc-ch', onclick: () => { gotoPage(ch.page); drawer.hidden = true; } }, ch.title, h('span', {}, ch.page == null || ch.page - off < 1 ? '' : ch.page - off)));
+        body.append(h('div', { class: 'toc-ch', onclick: () => { gotoPage(ch.page); closeDrawer(); } }, ch.title, h('span', {}, ch.page == null || ch.page - off < 1 ? '' : ch.page - off)));
         ch.sections.forEach((sec, k) => {
           const end = ch.sections[k + 1]?.page ?? manifest.chapters[manifest.chapters.indexOf(ch) + 1]?.page ?? manifest.pageCount;
           const hasLive = [...livePages.keys()].some((p) => p >= sec.page && p < end);
-          body.append(h('div', { class: 'toc-sec', onclick: () => { gotoPage(sec.page); drawer.hidden = true; } },
+          body.append(h('div', { class: 'toc-sec', onclick: () => { gotoPage(sec.page); closeDrawer(); } },
             h('div', {}, sec.title, hasLive ? h('b', { class: 'live-dot' }, ' ✦') : null), h('span', {}, sec.page - off)));
         });
       }
@@ -246,7 +256,7 @@ async function bootBook(id, { stage = null, handoff = null } = {}) {
         seen.add(s.lesson);
         const info = content.lessons[s.lesson];
         const got = stamps.has(s.lesson);
-        body.append(h('div', { class: 'live-item', onclick: () => { drawer.hidden = true; world ? world.enter(s.lesson) : gotoPage(s.page, s); } },
+        body.append(h('div', { class: 'live-item', onclick: () => { closeDrawer(); world ? world.enter(s.lesson) : gotoPage(s.page, s); } },
           h('div', { class: `seal ${got ? 'got' : ''}` }, got ? '已做' : '未做'),
           h('div', {}, h('h4', {}, info.title), h('p', {}, `${info.fig} · 第 ${s.page - off} 页 · ${info.sec}`))));
       }
@@ -254,17 +264,17 @@ async function bootBook(id, { stage = null, handoff = null } = {}) {
     }
     drawer.hidden = false;
   };
-  $('#btn-toc').onclick = () => (!drawer.hidden && $('#drawer-title').textContent === '目录' ? (drawer.hidden = true) : openDrawer('toc'));
+  $('#btn-toc').onclick = () => (!drawer.hidden && drawerKind === 'toc' ? closeDrawer() : openDrawer('toc'));
   $('#btn-live').onclick = () => openDrawer('live');
   // 回到书架：先合上书（开着活页就先收起），镜头回到合上的样子；把这一帧留给书架那边，换页面时先盖着，那边画好了再揭开——这本书接着从书桌上放回架上
   // 地理书回到地理世界（书圈里这本书转到正前方）：一样先合上书，那边接着这一帧把书升回书圈
   const toWorld = content.id.startsWith('dili-');
-  if (toWorld) { $('#btn-shelf').textContent = '‹ 地理世界'; $('#btn-shelf').title = '回到地理世界：所有地理课本和那颗地球'; }
+  if (toWorld) { $('#btn-shelf').textContent = T('‹ 地理世界'); $('#btn-shelf').title = T('回到地理世界：所有地理课本和那颗地球'); }
   let toShelf = false;
   $('#btn-shelf').onclick = () => {
     if (toShelf) return;
     toShelf = true;
-    drawer.hidden = true; hideHint();
+    closeDrawer(); hideHint();
     document.body.classList.add('shelf-leave');
     if (live.isOpen) live.close();
     world?.hide();          // 地球沉回书里，书再合上
@@ -286,7 +296,7 @@ async function bootBook(id, { stage = null, handoff = null } = {}) {
     };
     requestAnimationFrame(wait);
   };
-  drawer.querySelector('[data-close]').onclick = () => (drawer.hidden = true);
+  drawer.querySelector('[data-close]').onclick = closeDrawer;
 
   // ---------- 指针：点/拖书页翻页，点发光的图打开实验 ----------
   const canvas = $('#c');
@@ -473,7 +483,7 @@ async function bootBook(id, { stage = null, handoff = null } = {}) {
 
   addEventListener('keydown', (e) => {
     if (document.querySelector('dialog:modal') || e.target.closest?.('input, textarea')) return;
-    if (e.key === 'Escape') { if (world && world.state === 'topic') world.toHub(); else if (live.isOpen) live.close(); else drawer.hidden = true; }
+    if (e.key === 'Escape') { if (world && world.state === 'topic') world.toHub(); else if (live.isOpen) live.close(); else closeDrawer(); }
     if (live.isOpen || world?.busy) return;
     if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); book.next(); hideHint(); }
     if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); book.prev(); }
@@ -491,7 +501,8 @@ async function bootBook(id, { stage = null, handoff = null } = {}) {
       hideHint();
       const id = q.get('live');
       if (id && content.lessons[id]) { const pn = q.has('place') ? world.items?.find((x) => x.id === id)?.anchor.pins?.find((x) => x.place === q.get('place') || x.name === q.get('place')) : null; const hold = snapHold; snapHold = 0; return world.enter(id, { quick: true, pn, hold }); }          // &place=cb：从地理世界的哪一面旗进来
-      if (q.has('p')) { const pg = Number(q.get('p')); return world.state === 'off' ? world.start().then(() => book.turnTo(book.leafForPage(pg))) : book.turnTo(book.leafForPage(pg)); }
+      const pg = parsePage(q.get('p'));
+      if (pg != null) { return world.state === 'off' ? world.start().then(() => book.turnTo(book.leafForPage(pg))) : book.turnTo(book.leafForPage(pg)); }
       return world.start();
     }
     if (!q.has('live') && !q.has('p')) {      // 没指定：翻到上次的书签页（没有原书页时直接翻开活页）
@@ -504,7 +515,8 @@ async function bootBook(id, { stage = null, handoff = null } = {}) {
       const s = content.spots.find((x) => x.lesson === q.get('live'));
       if (s) { hideHint(); return gotoPage(s.page, s); }
     }
-    if (q.has('p')) { hideHint(); gotoPage(Number(q.get('p'))); }
+    const pg = parsePage(q.get('p'));
+    if (pg != null) { hideHint(); gotoPage(pg); }
   }
   addEventListener('hashchange', handleHash);
 
@@ -523,5 +535,5 @@ const start = params.get('subject') === 'dili' ? bootGeoWorld(new Stage($('#c'))
 start.catch((err) => {
   console.error(err);
   if (window.__lbFail) window.__lbFail(null, err?.message || String(err));          // 打不开时的说明卡（index.html）
-  else $('.loader-msg').textContent = '加载失败：' + err.message;
+  else $('.loader-msg').textContent = T('加载失败：') + err.message;
 });

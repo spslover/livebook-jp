@@ -8,6 +8,7 @@
 //   火柴还旺的时候就插进去，火柴自己先用掉瓶里的氧气（课本：“待火柴快燃尽时，插入”）。
 //   木炭烧过以后瓶里有二氧化碳：倒进澄清石灰水，振荡，石灰水变浑浊（实验活动 1，第 53 页）。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { buttons, seg, table } from './kit/ui.js';
 import { draggable, clamp } from './kit/interact.js';
 import { canvasTex, glowTexture } from './kit/props.js';
@@ -504,7 +505,7 @@ export default {
         const next = h('button', { class: 'go big-next', hidden: true, onclick: () => ui.go(2) }, '掀开课本上的结论 →');
         const ask = () => {
           const r = S.res;
-          ctx.innerHTML = [['木炭', 1], ['硫', 2], ['细铁丝', 3]].map(([n, k]) => `<div>${n}：空气中 <b class="n">${r[k].air || '—'}</b>，氧气中 <b class="y">${r[k].o2 || '—'}</b></div>`).join('');
+          ctx.innerHTML = [['木炭', 1], ['硫', 2], ['细铁丝', 3]].map(([n, k]) => `<div>${tHTML(`${n}：空气中 <b class="n">${r[k].air || '—'}</b>，氧气中 <b class="y">${r[k].o2 || '—'}</b>`)}</div>`).join('');
           q1.hidden = false; far(); status('四样东西都比较过了。看看下面你记下的现象，回答问题。');
         };
         const tbl = table(['实验内容', '现象']);

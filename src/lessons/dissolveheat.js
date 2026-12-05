@@ -7,6 +7,7 @@
 //   溶完以后温度慢慢回到室温（20 ℃，和空气换热，时间常数约 10 分钟，这里看不太出来）。
 // 看不见的东西：热——放热时烧杯周围一圈橙色，吸热时一圈淡蓝。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { buttons, table } from './kit/ui.js';
 import { draggable, clamp } from './kit/interact.js';
 import { textPlate, thermometer, canvasTex } from './kit/props.js';
@@ -160,7 +161,7 @@ export default {
       const change = B.read1 != null ? (() => { const d = Number(B.read1) - Number(B.read0 ?? ROOM); return Math.abs(d) < 1 ? '几乎<b>不变</b>' : d < 0 ? `<b>降低</b> ${(-d).toFixed(1)} ℃（吸热）` : `<b>升高</b> ${d.toFixed(1)} ℃（放热）`; })() : '';
       const cells = [s.name, B.read0 ?? '', B.read1 ?? '', change];
       if (S.rows[k] == null) S.rows[k] = W.tbl.add(cells) - 1;
-      else { const tr = W.tbl.el.querySelectorAll('tbody tr')[S.rows[k]]; cells.forEach((c, i) => { tr.children[i].innerHTML = c; }); }
+      else { const tr = W.tbl.el.querySelectorAll('tbody tr')[S.rows[k]]; cells.forEach((c, i) => { tr.children[i].innerHTML = tHTML(c); }); }
     };
 
     // ================= 药匙：从瓶里取一药匙 → 加进烧杯 → 再取一药匙 → 加进去 → 盖好瓶盖 → 放回原处 =================

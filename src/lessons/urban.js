@@ -8,6 +8,7 @@
 //   2. 修一条新的交通干线、建一个城市副中心：看城市的样子怎么跟着变（课本：交通可以在一定程度上改变土地利用的潜能；北京城市副中心）。
 // 数据：kit/urban.js（tools/geo/urban_check.mjs 核对图 2.7 的样子）。教学示意：城市是理想化的，租金是示意的相对值；实际的城镇内部空间结构还受政策、文化、环境等因素影响。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { seg, buttons, note } from './kit/ui.js';
 import { canvasTex } from './kit/props.js';
 import { h } from '../ui/Panel.js';
@@ -148,7 +149,7 @@ export default {
       if (S.tried?.sub) r('建了副中心：', '假设在那里新建一个商业副中心：那里出现新的商业区，周围的住宅区跟着变。课本里北京城市副中心的例子说明：政策也会改变城镇的空间结构');
       if (S.guess != null && S.segs.off) rows.push(h('div', { class: 'tl-row' }, h('small', {}, `你猜：${ASK[1][S.guess]}　实际：商业区`)));
       W.log.replaceChildren(...rows);
-      const sg = along(S.ang, opt()); W.read.innerHTML = `剖面${onRoadNow() ? '在<b>交通干线</b>上' : '在<b>两条干线之间</b>'}：${sg.map((s) => `${s.k ? USES[s.k].zone : '农田'} ${s.from.toFixed(1)}–${s.to.toFixed(1)}`).join('，')}<br><small>距离、租金都是示意的相对值</small>`;
+      const sg = along(S.ang, opt()); W.read.innerHTML = tHTML(`剖面${onRoadNow() ? '在<b>交通干线</b>上' : '在<b>两条干线之间</b>'}：${sg.map((s) => `${s.k ? USES[s.k].zone : '农田'} ${s.from.toFixed(1)}–${s.to.toFixed(1)}`).join('，')}<br><small>距离、租金都是示意的相对值</small>`);
       if (S.segs.on && S.segs.off && (S.tried?.road || S.tried?.sub)) W.ui.unlock();
     };
 

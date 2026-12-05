@@ -40,13 +40,16 @@ export class PageTextures {
   async preload(first = [], onProgress) {
     const order = [...new Set([...first, ...Array.from({ length: this.count }, (_, i) => i)])];
     let done = 0;
-    const firstSet = new Set(first);
+    const firstSet = new Set(first), firstDone = new Set();
     const worker = async () => {
       while (order.length) {
         const i = order.shift();
         try { this.lo[i] = await this._load('lo', i); this._emit(i); } catch (e) { /* 缺页就用白纸 */ }
-        done++;
-        onProgress?.(done / this.count, firstSet.size && [...firstSet].every((k) => this.lo[k]));
+        finally {
+          if (firstSet.has(i)) firstDone.add(i);
+          done++;
+          onProgress?.(done / this.count, firstSet.size > 0 && firstDone.size === firstSet.size);
+        }
       }
     };
     await Promise.all(Array.from({ length: 6 }, worker));
@@ -69,6 +72,7 @@ export class PageTextures {
           const [old, ot] = this.hi.entries().next().value;
           if (pages.includes(old)) break;
           this.hi.delete(old);
+          ot.image?.close?.();
           ot.dispose();
         }
         this._emit(i);
@@ -85,4 +89,11 @@ export class PageTextures {
 
   onChange(fn) { this.listeners.add(fn); }
   _emit(i) { for (const fn of this.listeners) fn(i); }
+
+  dispose() {
+    for (const t of this.lo) if (t) { t.image?.close?.(); t.dispose(); }
+    for (const t of this.hi.values()) { t.image?.close?.(); t.dispose(); }
+    this.hi.clear();
+    this.blank?.dispose();
+  }
 }

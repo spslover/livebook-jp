@@ -53,7 +53,9 @@ export function draggable(root, drags, { onClick, taps = [], tip, highlight = fa
     }
     if (!frame) {
       // 大件（玻璃板、木板、桌面……）不用光晕——光晕会糊满整个画面——改成沿着它的边描一圈橙色细线
-      frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0xff9a3c, transparent: true, opacity: 0.9 }));
+      const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+      frame = new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), new THREE.LineBasicMaterial({ color: 0xff9a3c, transparent: true, opacity: 0.9 }));
+      boxGeo.dispose();
       frame.raycast = () => {}; frame.renderOrder = 25; root.add(frame);
     }
     if (!item) { halo.visible = false; frame.visible = false; tip?.loc(root, 0, -9, 0); return; }
@@ -76,13 +78,13 @@ export function draggable(root, drags, { onClick, taps = [], tip, highlight = fa
     return p;
   };
   let hovered = null;
-  const leave = () => { hovered = null; canvas().style.cursor = ''; if(halo)showHint(null); };
-  if(highlight)canvas().addEventListener('pointerleave', leave);
+  const leave = () => { hovered = null; const c = canvas(); if (c) c.style.cursor = ''; if(halo)showHint(null); };
+  if(highlight)canvas()?.addEventListener('pointerleave', leave);
   return {
-    dispose() { if(highlight)canvas().removeEventListener('pointerleave', leave); drops?.dispose(); },
+    dispose() { if(highlight)canvas()?.removeEventListener('pointerleave', leave); drops?.dispose(); },
     update(dt) { drops?.update(dt); },
     clearDropzones() {
-      if (active?.d.dropzones?.length) { active = null; canvas().style.cursor = ''; }
+      if (active?.d.dropzones?.length) { active = null; const c = canvas(); if (c) c.style.cursor = ''; }
       drops?.clear();
     },
     items: all,          // 给测试脚本用：列出能拖 / 能点的东西
@@ -111,11 +113,11 @@ export function draggable(root, drags, { onClick, taps = [], tip, highlight = fa
         const hit = hitAny(ray, all().filter((d) => d.enabled?.() !== false).map((d) => d.obj));
         const item = hit && all().find((x) => x.obj === hit);
         hovered = item || null;
-        canvas().style.cursor = hit ? (taps.includes(item) ? 'pointer' : 'grab') : '';
+        const c = canvas(); if (c) c.style.cursor = hit ? (taps.includes(item) ? 'pointer' : 'grab') : '';
         showHint(item && item.enabled?.() !== false ? item : null);
         return false;
       }
-      canvas().style.cursor = 'grabbing';
+      const c = canvas(); if (c) c.style.cursor = 'grabbing';
       // 兼有点击和拖动的器材，轻微抖动不能吞掉点击，也不能提前触发拖动副作用。
       if (active.d.onTap && !active.moved) {
         const moved = active.screen && e
@@ -135,7 +137,7 @@ export function draggable(root, drags, { onClick, taps = [], tip, highlight = fa
       const drop = d.dropzones?.length;
       const p = drop && moved && !cancelled && ray ? dragPoint(ray, active) : undefined;
       active = null;
-      canvas().style.cursor = '';
+      const c = canvas(); if (c) c.style.cursor = '';
       if (drop) d.onEnd(moved, cancelled, p);
       else d.onEnd?.(moved);
       if (!moved) d.onTap?.();

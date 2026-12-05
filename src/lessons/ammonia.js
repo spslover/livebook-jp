@@ -16,6 +16,7 @@
 // 时间加快 30 倍。
 // 巧思：罩子外再放一杯酚酞溶液 C（对照：C 不变红，说明不是空气让它变红）；不罩大烧杯 / 中途拿开：氨分子跑散到整个空间。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { seg } from './kit/ui.js';
 import { draggable, clamp } from './kit/interact.js';
 import { textPlate } from './kit/props.js';
@@ -237,7 +238,7 @@ export default {
       if (S.demo || !S.rec[key]) return;
       S.rec[key][j] = html;
       const i = S.order.indexOf(key);
-      const tr = W?.tbl.el.querySelectorAll('tbody tr')[i]; if (tr) tr.children[j].innerHTML = html;
+      const tr = W?.tbl.el.querySelectorAll('tbody tr')[i]; if (tr) tr.children[j].innerHTML = tHTML(html);
     };
 
     const A = {

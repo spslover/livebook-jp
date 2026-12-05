@@ -8,6 +8,7 @@
 //   3. 把山削低：山越低，带越少；换到长白山（纬度高、山又低）：只有 4 个带，山麓是针阔叶混交林。
 // 数据：kit/zonation.js（tools/geo/zonation_check.mjs 核对课本图 5.12）。教学示意：竖直方向夸大了，两座山的竖直比例不同；植被画成符号。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { rockMat, worldUV } from './kit/strata.js';
 import { seg, slider, buttons, note } from './kit/ui.js';
 import { canvasTex } from './kit/props.js';
@@ -229,7 +230,7 @@ export default {
       if (S.ctx === 'cb') { const cbRow = rows.find((x) => x.textContent.startsWith('长白山')); if (cbRow) rows.splice(rows.indexOf(cbRow), 1), rows.unshift(cbRow); if (!S.seen.cb.size) rows.unshift(h('div', { class: 'tl-row' }, h('b', {}, '长白山：'), h('span', {}, '还没走'))); }          // 长白山的记录排最前；喜马拉雅那几行是对比
       if (S.ctx !== 'cb' && S.guess != null && sDone && nDone && S.cut >= 8848 && !S.northLow) rows.push(h('div', { class: 'tl-row' }, h('small', {}, `你猜：${ASK[1][S.guess]}　实际：南坡植被类型较多；图示景观带南坡 7 个、北坡 3 个，包含积雪冰川带`)));
       W.log.replaceChildren(...rows);
-      W.read.innerHTML = `登山的人在 <b>${fmt(heightM(xOf(S.u), CZ))} 米</b>，${S.m === 'hima' ? (sideNow() === 'south' ? '南坡' : '北坡') : '长白山'}<br><small>按 0.6℃/100米估算，仅表示海拔影响，并非实测温差；${S.m === 'cb' ? '长白山北坡带谱参考《植物生态学报》2017，41(12):1228–1238 的研究资料，界线为约数' : '喜马拉雅带界参考课本图 5.12，未标数字的界线为示意约数'}</small>`;
+      W.read.innerHTML = tHTML(`登山的人在 <b>${fmt(heightM(xOf(S.u), CZ))} 米</b>，${S.m === 'hima' ? (sideNow() === 'south' ? '南坡' : '北坡') : '长白山'}<br><small>按 0.6℃/100米估算，仅表示海拔影响，并非实测温差；${S.m === 'cb' ? '长白山北坡带谱参考《植物生态学报》2017，41(12):1228–1238 的研究资料，界线为约数' : '喜马拉雅带界参考课本图 5.12，未标数字的界线为示意约数'}</small>`);
       if (S.ctx === 'cb' ? cbAll && S.seen.south.size >= 1 : sDone && nDone && (S.tried.has('low') || S.tried.has('cut') || S.seen.cb.size >= 3)) W.ui.unlock();          // 长白山这一次：长白山的带都走过、也看过喜马拉雅南坡
     };
 

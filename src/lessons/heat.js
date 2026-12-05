@@ -8,6 +8,7 @@
 //   2. 给地球的天空加上浓密的低云：白天云把更多阳光反射回去，没那么热；夜里大气逆辐射更强，没那么冷。
 // 数据：kit/heat.js（tools/geo/heat_check.mjs 核对课本说法）。教学示意：月球的一昼夜约等于地球上的一个月，这里画成一样长；数值是示意。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { seg, slider, buttons, note } from './kit/ui.js';
 import { canvasTex } from './kit/props.js';
 import { h } from '../ui/Panel.js';
@@ -284,7 +285,7 @@ export default {
       if (dp) r('同一个白天：', `有浓密的低云，地球表面最高约 ${dp.cloud.toFixed(0)} ℃；晴天约 ${dp.clear.toFixed(0)} ℃${dp.clear - dp.cloud > 0.5 ? '：云反射了更多太阳辐射' : ''}`);
       if (S.guess != null && F) rows.push(h('div', { class: 'tl-row' }, h('small', {}, `你猜：${ASK[1][S.guess]}　实际：大得多`)));
       W.log.replaceChildren(...rows);
-      W.read.innerHTML = `现在 <b>${hm(S.t)}</b>，${((S.t % 24) + 24) % 24 >= 6 && ((S.t % 24) + 24) % 24 < 18 ? '白天' : '夜里'}；地球的天空：<b>${SKY[S.sky].name}</b><br><small>箭头越密，辐射越强；数值是示意</small>`;
+      W.read.innerHTML = tHTML(`现在 <b>${hm(S.t)}</b>，${((S.t % 24) + 24) % 24 >= 6 && ((S.t % 24) + 24) % 24 < 18 ? '白天' : '夜里'}；地球的天空：<b>${SKY[S.sky].name}</b><br><small>箭头越密，辐射越强；数值是示意</small>`);
       if (F && (np || dp) && [N, D].some((x) => x.cloud)) W.ui.unlock();
     };
 

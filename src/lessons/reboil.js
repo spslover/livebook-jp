@@ -4,6 +4,7 @@
 // 物理（八下第九章会学）：浇冷水使瓶内的水蒸气液化，瓶内气压减小，水的沸点降低到比水温还低，于是重新沸腾。
 //   瓶内气压 → 饱和蒸气压（Antoine 公式）；瓶壁被冷水浇过后温度骤降，蒸气在冷壁上液化，气压跟着降。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { buttons, readout, goals, seg } from './kit/ui.js';
 import { draggable, clamp } from './kit/interact.js';
 import { alcoholLamp, stand, beaker } from './kit/props.js';
@@ -323,7 +324,7 @@ export default {
           q.el.hidden = true; W.goal.done('why');
           status('对：水温<b>更低了</b>，却又沸腾了——说明水的<b>沸点降低了</b>。浇冷水让瓶里的水蒸气液化，瓶内的气压变小，沸点就跟着降低。可以选“看看瓶里”，再浇一次，看看气压和沸点怎么变。');
         } })));
-        q.btns.forEach((b, j) => (b.innerHTML = ['比刚才拿开酒精灯时<b>低</b>', '比刚才<b>高</b>', '和刚才一样'][j]));
+        q.btns.forEach((b, j) => (b.innerHTML = tHTML(['比刚才拿开酒精灯时<b>低</b>', '比刚才<b>高</b>', '和刚才一样'][j])));
         q.el.hidden = true;
         const btns = buttons([
           { text: '熄灭 / 点燃酒精灯', ghost: true, onClick: () => A.lamp() },

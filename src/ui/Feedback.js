@@ -1,14 +1,26 @@
 import { feedbackDiagnostics } from './feedbackDiagnostics.js';
 import { h } from './Panel.js';
 import { fileUrl } from '../content/index.js';
+import { T } from '../i18n/i18n.js';
+import { getLocalJson, setLocal } from './storage.js';
 
 const PROFILE_KEY = 'livebook.feedback.profile';
+const MIME_EXT = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif' };
 const drafts = new Map();
 const svg = (d) => h('span', {class:'fb-icon',html:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`});
 const camera = '<path d="M4 6h4l2-3h4l2 3h4v14H4z"/><circle cx="12" cy="12" r="4"/>';
 const arrow = '<path d="M5 12h14m-5-5 5 5-5 5"/>';
+function newUuid() {
+  if (typeof crypto?.randomUUID === 'function') return crypto.randomUUID();
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const hex = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 function readProfile() {
-  try { return JSON.parse(localStorage.getItem(PROFILE_KEY)) || {}; } catch { return {}; }
+  return getLocalJson(PROFILE_KEY, {});
 }
 
 export function openFeedback(context = {}) {
@@ -19,7 +31,7 @@ export function openFeedback(context = {}) {
   const draft = drafts.get(key) || {};
   const images = [...(draft.images || [])];
   let reading = 0, sending = false, sent = false;
-  const submissionId = draft.id || crypto.randomUUID();
+  const submissionId = draft.id || newUuid();
   const message = h('textarea', {id:'fb-message', rows:5, maxlength:2000, required:true,
     placeholder:'比如：拖动仪器时没有反应，或希望增加一个实验……'});
   message.value = draft.message || '';
@@ -31,12 +43,12 @@ export function openFeedback(context = {}) {
     h('option',{value:'wechat'},'微信'),h('option',{value:'qq'},'QQ'));
   contactType.value = (draft.contactType ?? saved.contactType) === 'qq' ? 'qq' : 'wechat';
   const updateContactType = () => {
-    contact.placeholder = contactType.value === 'qq' ? '请输入 QQ 号' : '请输入微信号';
+    contact.placeholder = T(contactType.value === 'qq' ? '请输入 QQ 号' : '请输入微信号');
     contact.inputMode = contactType.value === 'qq' ? 'numeric' : 'text';
   };
   updateContactType();
   const saveProfile = () => {
-    try { localStorage.setItem(PROFILE_KEY, JSON.stringify({name:name.value,contact:contact.value,contactType:contactType.value})); } catch {}
+    setLocal(PROFILE_KEY, JSON.stringify({name:name.value,contact:contact.value,contactType:contactType.value}));
   };
   name.addEventListener('input', saveProfile);
   contact.addEventListener('input', saveProfile);
@@ -63,18 +75,18 @@ export function openFeedback(context = {}) {
   async function addFiles(files) {
     for (const file of files) {
       if (!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type)) {
-        status.textContent = '请选择 PNG、JPG、WebP 或 GIF 图片。'; continue;
+        status.textContent = T('请选择 PNG、JPG、WebP 或 GIF 图片。'); continue;
       }
-      if (images.length + reading >= 6) {status.textContent='最多添加 6 张图片。';break;}
-      if (file.size > 10*1024*1024) {status.textContent='单张图片请小于 10 MB。';continue;}
+      if (images.length + reading >= 6) {status.textContent=T('最多添加 6 张图片。');break;}
+      if (file.size > 10*1024*1024) {status.textContent=T('单张图片请小于 10 MB。');continue;}
       reading++;
       try {
         const src = await new Promise((resolve,reject)=>{
           const reader=new FileReader();reader.onload=()=>resolve(reader.result);
           reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file);
         });
-        images.push({src,name:file.name || '粘贴的图片'});renderImages();
-      } catch {status.textContent='图片读取失败，请重新添加。';}
+        images.push({src,name:file.name || T('粘贴的图片')});renderImages();
+      } catch {status.textContent=T('图片读取失败，请重新添加。');}
       finally {reading--;}
     }
   }
@@ -85,10 +97,10 @@ export function openFeedback(context = {}) {
     if (files.length) {e.preventDefault();addFiles(files);}
   });
   const attach = h('button', {type:'button',class:'fb-attach',onclick:()=>{
-    if (images.length + reading >= 6) {status.textContent='最多添加 6 张图片。';return;}
+    if (images.length + reading >= 6) {status.textContent=T('最多添加 6 张图片。');return;}
     try {
-      images.push({src:context.capture(),name:'当前实验场景'});renderImages();
-    } catch {status.textContent='截图失败，请重试。';}
+      images.push({src:context.capture(),name:T('当前实验场景')});renderImages();
+    } catch {status.textContent=T('截图失败，请重试。');}
   }},svg(camera),'截取当前实验');
   attach.hidden = !context.capture;
   const dialog = h('dialog',{class:'fb-dialog','aria-labelledby':'fb-title'});
@@ -102,27 +114,27 @@ export function openFeedback(context = {}) {
   const field = (id,title,control) => h('label',{class:'fb-field',for:id},h('span',{},title),control);
   const form = h('form',{class:'fb-form',onsubmit:async e=>{
     e.preventDefault();
-    if (!message.value.trim()) {message.setCustomValidity('先写一点具体的问题或建议吧。');message.reportValidity();return;}
+    if (!message.value.trim()) {message.setCustomValidity(T('先写一点具体的问题或建议吧。'));message.reportValidity();return;}
     saveProfile();
     if (sending || sent) return;
-    if (reading) {status.textContent='图片正在读取，请稍等。';return;}
+    if (reading) {status.textContent=T('图片正在读取，请稍等。');return;}
     sending=true;
     const controls=[...form.querySelectorAll('button,input,textarea,select'),attach];
     controls.forEach(el=>el.disabled=true);
     const submit=form.querySelector('[type=submit]');
-    submit.textContent='正在提交…'; status.textContent='';
+    submit.textContent=T('正在提交…'); status.textContent='';
     try {
       const data=new FormData();
       data.set('diagnostics',feedbackDiagnostics());
-      data.set('id',submissionId);data.set('message',message.value.trim());data.set('name',name.value.trim());data.set('contact',contact.value.trim() ? `${contactType.value === 'qq' ? 'QQ' : '微信'}：${contact.value.trim()}` : '');
+      data.set('id',submissionId);data.set('message',message.value.trim());data.set('name',name.value.trim());data.set('contact',contact.value.trim() ? `${contactType.value === 'qq' ? 'QQ' : T('微信')}：${contact.value.trim()}` : '');
       data.set('source',[context.title || '活页课本首页',context.where,context.lesson].filter(Boolean).join(' · '));
       data.set('page',location.origin+location.pathname+location.hash);
       let total=0;
-      for(const image of images){const blob=await (await fetch(image.src)).blob();total+=blob.size;data.append('images',blob,image.name+(image.name.includes('.')?'':'.jpg'));}
-      if(total>20*1024*1024)throw new Error('图片总大小请控制在 20 MB 内。');
+      for(const image of images){const blob=await (await fetch(image.src)).blob();total+=blob.size;data.append('images',blob,image.name+(image.name.includes('.')?'':(MIME_EXT[blob.type]||'.jpg')));}
+      if(total>20*1024*1024)throw new Error(T('图片总大小请控制在 20 MB 内。'));
       const response=await fetch('/api/feedback',{method:'POST',body:data});
       const result=await response.json().catch(()=>({}));
-      if(!response.ok || !result.ok)throw new Error(result.error || '提交失败，内容已保留，请稍后重试。');
+      if(!response.ok || !result.ok)throw new Error(result.error || T('提交失败，内容已保留，请稍后重试。'));
       sent=true;drafts.delete(key);
       const back=h('button',{type:'button',class:'fb-primary',onclick:()=>dialog.close()},context.lesson ? '回到实验' : '回到首页');
       dialog.replaceChildren(h('section',{class:'fb-success'},
@@ -132,13 +144,13 @@ export function openFeedback(context = {}) {
         h('div',{class:'fb-success-summary'},
           h('strong',{},context.title || '活页课本首页'),
           h('p',{},message.value.trim()),
-          h('small',{},images.length ? `已附页面信息和 ${images.length} 张图片` : '已附页面信息')),
+          h('small',{},images.length ? `${T('已附页面信息和 ')}${images.length}${T(' 张图片')}` : '已附页面信息')),
         back));
       dialog.scrollTop=0;
       dialog.querySelector('h2').focus({preventScroll:true});
     } catch(error) {
-      status.textContent=error.message || '网络连接失败，内容已保留，请重试。';
-      controls.forEach(el=>el.disabled=false);submit.textContent='提交反馈';
+      status.textContent=error.message || T('网络连接失败，内容已保留，请重试。');
+      controls.forEach(el=>el.disabled=false);submit.replaceChildren(T('提交反馈'),svg(arrow));
     } finally {sending=false;}
 
   }});

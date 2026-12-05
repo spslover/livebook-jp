@@ -8,6 +8,7 @@
 //   3. 选一件事（赶海、船进港、观潮），在侧栏的潮位曲线上点一个时刻，看这时候做这件事行不行。
 // 教学示意：潮位的数值、引潮力的样子都是示意；时间是地方时。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { seg, slider, buttons, note } from './kit/ui.js';
 import { canvasTex } from './kit/props.js';
 import { airLabel, noteBadge } from './kit/labels.js';
@@ -190,7 +191,7 @@ export default {
       if (S.act) { const A = ACTS[S.act]; g.fillStyle = 'rgba(80,160,90,0.15)'; for (let t = 0; t < 24; t += 0.1) if (A.ok(level(S.D, t), S.D, tideTrend(S.D, t).rising, t)) g.fillRect(PX(t), T, PX(0.1) - PX(0) + 0.5, B - T); }          // 挑过一件事以后，合适的时段淡淡涂绿
       const v = level(S.D, S.h); g.fillStyle = '#c4462e'; g.beginPath(); g.arc(PX(S.h), PY(v), 4, 0, 7); g.fill();
       const rg = range(S.D);
-      W.read.innerHTML = `现在 <b>${timeText(S.h)}</b>　这一天的潮差 <b>${rg.r.toFixed(1)} 米</b>${S.pick ? `<br>${ACTS[S.pick.k].name}挑在 ${timeText(S.pick.h)}：<b>${S.pick.ok ? '合适' : '不合适'}</b>（${ACTS[S.pick.k].why}）` : ''}<br><small>潮位是示意；实际各地每天的潮时、潮高可以查潮汐表</small>`;
+      W.read.innerHTML = tHTML(`现在 <b>${timeText(S.h)}</b>　这一天的潮差 <b>${rg.r.toFixed(1)} 米</b>${S.pick ? `<br>${ACTS[S.pick.k].name}挑在 ${timeText(S.pick.h)}：<b>${S.pick.ok ? '合适' : '不合适'}</b>（${ACTS[S.pick.k].why}）` : ''}<br><small>潮位是示意；实际各地每天的潮时、潮高可以查潮汐表</small>`);
     };
     const drawLog = () => {
       if (!W) return;

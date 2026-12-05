@@ -20,7 +20,7 @@ export function seg(label, options, onChange, { value = 0 } = {}) {
       if (fire) onChange?.(opts[i].value, i);
     },
     tick(i, on = true) {
-      btns[i].innerHTML = opts[i].label + (on ? '<span class="tick">✓</span>' : '');
+      btns[i].innerHTML = tHTML(opts[i].label) + (on ? '<span class="tick">✓</span>' : '');
     },
     disable(i, on = true) { btns[i].disabled = on; },
   };
@@ -59,7 +59,7 @@ export function readout(items) {
   const cells = {};
   const peekBtn = (key) => h('button', { class: 'peek', title: T('先自己读，实在读不出再看'), onclick: () => { api.reveal(key); } }, T('偷看'));
   const el = h('div', { class: 'readout' }, items.map((it) => {
-    const c = cells[it.key] = { b: h('b'), unit: it.unit || '', secret: !!it.secret, hint: typeof it.secret === 'string' ? it.secret : T('看器材读'), open: !it.secret, shownAt: null, last: null };
+    const c = cells[it.key] = { b: h('b'), unit: it.unit || '', secret: !!it.secret, hint: typeof it.secret === 'string' ? it.secret : '看器材读', open: !it.secret, shownAt: null, last: null };
     c.peek = it.secret ? peekBtn(it.key) : null;
     c.label = h('span', { html: it.label }, c.peek);
     return h('div', { style: it.span ? 'grid-column: span 2' : '' }, c.label, c.b);
@@ -75,7 +75,7 @@ export function readout(items) {
       let html;
       if (!c.open) html = `<small class="readself">${tHTML(c.hint)}</small>`;
       else {
-        const text = typeof v === 'number' ? (Number.isFinite(v) ? v.toFixed(digits) : '—') : (v ?? '—');
+        const text = typeof v === 'number' ? (Number.isFinite(v) ? v.toFixed(digits) : '—') : tHTML(v ?? '—');
         html = c.unit && typeof v === 'number' && Number.isFinite(v) ? `${text}<i>${c.unit}</i>` : text;
       }
       if (c.b._h !== html) { c.b.innerHTML = html; c.b._h = html; }
@@ -103,7 +103,7 @@ export function table(headers, { note } = {}) {
     /** 改第 i 行（从 0 数）：同一行越记越多的时候用（比如一种金属的现象一样样长出来） */
     set(i, cells) {
       const tr = tbody.children[i]; if (!tr) return;
-      rows[i] = cells; cells.forEach((c, j) => { if (tr.children[j]) tr.children[j].innerHTML = typeof c === 'number' ? fmtNum(c) : String(c); });
+      rows[i] = cells; cells.forEach((c, j) => { if (tr.children[j]) tr.children[j].innerHTML = typeof c === 'number' ? fmtNum(c) : tHTML(String(c)); });
       tr.classList.remove('new'); void tr.offsetWidth; tr.classList.add('new');
     },
     clear() { rows.length = 0; tbody.innerHTML = ''; },

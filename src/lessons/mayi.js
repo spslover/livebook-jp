@@ -10,6 +10,7 @@
 //   金色那条就是最短的路：蚂蚁沿它爬过去，表走到 24.0 s → 答开头的问题。
 // 所有长度、过棱的位置、蚂蚁走过的路长都按真几何算（面上的坐标、展开时绕棱转 90°）。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { add, sub, mul, dist, clamp, lerp, easeOut } from './kit/sheet.js';
 import { mathActionCue } from './kit/mathActionCue.js';
@@ -276,7 +277,7 @@ export default {
     document.head.append(css);
     let boardEl = null, lastH = ''; const rows = [];
     const reveal = (r) => { const body = boardEl?.closest('.p-body'); if (!body) return; setTimeout(() => { const rb = r.getBoundingClientRect(), bb = body.getBoundingClientRect(); if (rb.bottom > bb.bottom - 14) body.scrollBy({ top: rb.bottom - bb.bottom + 28, behavior: 'smooth' }); }, 80); };
-    const board = (html, key = '') => { const r = document.createElement('div'); r.className = 'mb-row'; r.innerHTML = html; r.dataset.k = key; rows.push(r); for (const o of rows) o.classList?.remove('fresh'); if (boardEl) { boardEl.append(r); requestAnimationFrame(() => { r.classList.add('in', 'fresh'); reveal(r); }); } return r; };
+    const board = (html, key = '') => { const r = document.createElement('div'); r.className = 'mb-row'; r.innerHTML = tHTML(html); r.dataset.k = key; rows.push(r); for (const o of rows) o.classList?.remove('fresh'); if (boardEl) { boardEl.append(r); requestAnimationFrame(() => { r.classList.add('in', 'fresh'); reveal(r); }); } return r; };
     board.h = (title) => { if (title === lastH) return; lastH = title; const r = document.createElement('div'); r.className = 'mb-h'; r.textContent = title; rows.push(r); if (boardEl) { boardEl.append(r); requestAnimationFrame(() => { r.classList.add('in'); reveal(r); }); } };
     const i = (s) => `<i>${s}</i>`;
     const FN = { R: '右侧面', T: '顶面' };
@@ -349,7 +350,7 @@ export default {
       flash(P('T', W, D, 0.6), INK, 13); sfx.ding(1100, { gain: 0.05 });
       caption(`这条路长 ${fmt(L)} cm，要爬 ${fmt(L / V)} s`, '还能更短吗？');
       const list = S.trials.map((t) => `${fmt(t.len)} cm`).join('、');
-      if (!S.trialRow) { board.h('试一试'); S.trialRow = board(`<span class="n">1</span>替蚂蚁走的路：${list}。哪一条最短？`, 'try'); } else S.trialRow.innerHTML = `<span class="n">1</span>替蚂蚁走的路：${list}。哪一条最短？`;
+      if (!S.trialRow) { board.h('试一试'); S.trialRow = board(`<span class="n">1</span>替蚂蚁走的路：${list}。哪一条最短？`, 'try'); } else S.trialRow.innerHTML = tHTML(`<span class="n">1</span>替蚂蚁走的路：${list}。哪一条最短？`);
       later(1200, walkBack);
       if (S.beat === 'try') later(3200, () => { if (S.beat === 'try') { frame(true); go('unfold', '两点之间，线段最短', '可是 M、N 不在同一个面上，石头上拉不出一条直的线段', '要是把石凳的表面摊平呢？按住右侧面或顶面，往外翻开'); } });
     }

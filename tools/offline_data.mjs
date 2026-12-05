@@ -49,7 +49,11 @@ export function offlineData(on, bookIds) {
         books[bid] = JSON.parse(fs.readFileSync(`${dir}book.json`, 'utf8'));
         files[`${b.base}hi/000.jpg`] = `data:image/jpeg;base64,${coverB64(`${dir}hi/000.jpg`)}`;          // 只要封面（大图缩一下）；小图（lo）不另放，下面直接指到这一张
       }
-      for (const f of fs.readdirSync('public/brand')) files[`/brand/${f}`] = `data:${MIME[f.split('.').pop()]};base64,${b64(`public/brand/${f}`)}`;
+      for (const f of fs.readdirSync('public/brand')) {
+        const ext = f.split('.').pop().toLowerCase();
+        if (!MIME[ext]) continue;
+        files[`/brand/${f}`] = `data:${MIME[ext]};base64,${b64(`public/brand/${f}`)}`;
+      }
       const P = 'node_modules/pdfjs-dist';
       for (const f of fs.readdirSync(`${P}/cmaps`)) if (f.endsWith('.bcmap')) pdfjs.cMapUrl[f] = b64(`${P}/cmaps/${f}`);
       for (const f of fs.readdirSync(`${P}/standard_fonts`)) if (/\.(pfb|ttf|otf)$/.test(f)) pdfjs.standardFontDataUrl[f] = b64(`${P}/standard_fonts/${f}`);

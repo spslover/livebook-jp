@@ -8,6 +8,7 @@
 // 新标准：纸本画风；底部步骤栏 ①–⑨（每一步自带提示光圈）；独立的老师演示（换一套干净的器材，看完恢复学生的进度）；
 // 学案式面板（想一想之前先摆出学生自己记下的“刚冒泡时 / 连续均匀后，氧气约占多少”）。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { buttons, seg, table } from './kit/ui.js';
 import { draggable, clamp } from './kit/interact.js';
 import { stand } from './kit/props.js';
@@ -752,7 +753,7 @@ export default {
         const next = h('button', { class: 'go big-next', hidden: true, onclick: () => ui.go(2) }, '掀开课本上的结论 →');
         const pct = (x) => (x == null ? '—' : `约 ${Math.round(x * 100)}%`);
         const ask = () => {
-          ctx.innerHTML = `<div>导管口<b>刚开始</b>冒气泡时，冒出的气体里氧气 ${pct(S.firstX)}</div><div>气泡<b>连续、均匀</b>以后 ${pct(S.steadyX)}</div><div>空气里的氧气：约 21%</div>`;
+          ctx.innerHTML = `<div>${tHTML(`导管口<b>刚开始</b>冒气泡时，冒出的气体里氧气 ${pct(S.firstX)}`)}</div><div>${tHTML(`气泡<b>连续、均匀</b>以后 ${pct(S.steadyX)}`)}</div><div>${tHTML('空气里的氧气：约 21%')}</div>`;
           qBox.hidden = false; status('看看下面你记下的数据，回答问题。');
         };
         const view = seg('看看气体里（示意）', ['不看', '看分子'], (_, k) => { S.view = !!k; if (k && !S.near) near(bottomPos().addScaledVector(dir(), 0.1), [0.1, 0.25, 1], 0.28); });

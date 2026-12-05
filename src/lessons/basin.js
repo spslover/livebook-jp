@@ -10,6 +10,7 @@
 //   4. 入海口：入海流路几次改道；主流河口在调水调沙期间仍在淤长，2016 年水沙极枯时又冲蚀后退；失去主流水沙补给的老河口，海岸后退。
 // 数据：kit/basin.js（课本图 4.7 的实测输沙量、核对过的年份；高度、三角洲伸缩只是示意）。tools/geo/basin_check.mjs 核对。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { rockMat, worldUV } from './kit/strata.js';
 import { seg, slider, buttons, note } from './kit/ui.js';
 import { canvasTex } from './kit/props.js';
@@ -418,7 +419,7 @@ export default {
       if (S.seen.has('c')) r('注意：', '和第一时段比，各站总体大幅减少（头道拐站第三时段比第二时段略有回升）；减少里也有降水变化、上游水库、引水用水等的影响');
       if (S.guess != null && S.did.delta) rows.push(h('div', { class: 'tl-row' }, h('small', {}, `你猜：${ASK[1][S.guess]}　实际：各岸段不一样，老河口后退，主流河口调水调沙期间仍在淤长`)));
       W.log.replaceChildren(...rows);
-      W.read.innerHTML = `<b>${yr(S.y)}</b> · 图 4.7 统计时段 ${era().span}${damOn() ? ' · 小浪底水库已蓄水' : ''}${flushYear(S.y) ? ' · 有调水调沙' : ''}<br><small>泥沙多少按所在时段的年均值（图 4.7）；高度、三角洲伸缩是示意</small>`;
+      W.read.innerHTML = tHTML(`<b>${yr(S.y)}</b> · 图 4.7 统计时段 ${era().span}${damOn() ? ' · 小浪底水库已蓄水' : ''}${flushYear(S.y) ? ' · 有调水调沙' : ''}<br><small>泥沙多少按所在时段的年均值（图 4.7）；高度、三角洲伸缩是示意</small>`);
       if (S.seen.size === 3 && S.did.breach && S.did.flush && S.did.delta) W.ui.unlock();
     };
 

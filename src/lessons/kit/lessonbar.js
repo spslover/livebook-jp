@@ -4,6 +4,7 @@
 // 演示是独立的一段：实验自己负责在 onStart 里换上一套干净的器材、在 onEnd 里恢复学生原来的进度。
 // 空格暂停，Esc 退出；放映时点一下画面也会退出。
 import { h } from '../../ui/Panel.js';
+import { T, tHTML } from '../../i18n/i18n.js';
 import { sfx } from './audio.js';
 import { show } from '../../ui/prefs.js';
 import { inviteRing } from './invite.js';
@@ -35,19 +36,19 @@ export function lessonBar({ look, back, steps, reels = {}, demo = 'demo', group 
   const setCam = (s, k) => { const c = typeof s.cam === 'function' ? s.cam(k) : s.cam; if (c) look(c[0], c[1], c[2], () => api.stop()); };
   const renderDo = () => {
     bar.className = near ? 'lbar do near' : 'lbar do';
-    seal.textContent = '动手';
+    seal.textContent = T('动手');
     marks.replaceChildren(...stepEls);
     const k = steps.findIndex((s) => left.has(s.id));
     steps.forEach((s, j) => { stepEls[j].className = !left.has(s.id) ? 'done' : j === k ? 'cur' : ''; });
-    if (k < 0) { num.textContent = ''; text.innerHTML = say && sayFor === 'end' ? say : '都做完了。掀开左边的<b>结论</b>看看。'; return; }
+    if (k < 0) { num.textContent = ''; text.innerHTML = tHTML(say && sayFor === 'end' ? say : '都做完了。掀开左边的<b>结论</b>看看。'); return; }
     num.textContent = `（${k + 1}）`;
-    text.innerHTML = say && sayFor === steps[k].id ? say : steps[k].todo;
+    text.innerHTML = tHTML(say && sayFor === steps[k].id ? say : steps[k].todo);
   };
   const goShot = (k) => {
     i = k; t = 0;
     const s = shots[k];
     num.textContent = `（${k + 1}）`;
-    text.textContent = s.cap;
+    text.textContent = T(s.cap);
     [...marks.children].forEach((d, j) => { d.className = j < k ? 'done' : j === k ? 'cur' : ''; });
     s.enter?.();
     if (s.cam) setCam(s, 0); else back();
@@ -64,7 +65,7 @@ export function lessonBar({ look, back, steps, reels = {}, demo = 'demo', group 
     get reel() { return reel; },
     get shot() { return reel ? i : -1; },
     /** 放映时换字幕（实验在演示里说的话：本来给学生看的状态提示，演示时显示在这里） */
-    caption(html) { if (reel && html) text.innerHTML = html; },             // 正在放第几个镜头（质检脚本用）
+    caption(html) { if (reel && html) text.innerHTML = tHTML(html); },             // 正在放第几个镜头（质检脚本用）
     get stepList() { return steps; },
     /** 演示 / 总结完以后在栏里留一句话（几秒后回到当前步骤） */
     attach(u) { ui = u; renderDo(); api._need(); },
@@ -84,7 +85,7 @@ export function lessonBar({ look, back, steps, reels = {}, demo = 'demo', group 
       const R = reels[name]; if (!R) return;
       reel = name; shots = R.shots; paused = false; endMsg = 0;
       bar.className = `lbar film ${name}`;
-      seal.textContent = R.seal || '演示';
+      seal.textContent = T(R.seal || '演示');
       marks.replaceChildren(...shots.map((_, j) => h('i', {}, String(j + 1))));
       pauseB.textContent = '❚❚';
       R.onStart?.();

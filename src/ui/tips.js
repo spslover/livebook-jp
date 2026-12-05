@@ -30,7 +30,7 @@ export function slip(html, el, { ms = 8000, key = null, until = null } = {}) {
   };
   s.addEventListener('click', close);
   const timer = setTimeout(close, ms);
-  if (until) poll = setInterval(() => { if (until()) setTimeout(close, 900); }, 250);          // 用户已经照着做了：再停一下就收
+  if (until) poll = setInterval(() => { if (until()) { clearInterval(poll); poll = 0; setTimeout(close, 900); } }, 250);          // 用户已经照着做了：再停一下就收
   return { close };
 }
 

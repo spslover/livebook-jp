@@ -9,6 +9,7 @@
 // 新标准：纸本画风；底部步骤栏 ①–⑨（每一步自带提示光圈）；独立的老师演示（换一套干净的器材，看完恢复学生的进度）；
 // 学案式面板（读一读 / 想一想，题目前先摆出学生自己的记录）；检验之后管子旁出现结论卡；氧气检验出来以后那根管里的气体染上淡蓝。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { buttons, seg, table, guard } from './kit/ui.js';
 import { draggable, clamp } from './kit/interact.js';
 import { stand, canvasTex } from './kit/props.js';
@@ -467,7 +468,7 @@ export default {
           const big = rows.some((r) => r.neg >= 8);
           if (rows.length >= 2 && big) {
             done('read');
-            if (qBox.hidden && !bar.has('ratio')) { ctx1.innerHTML = rows.map((r) => `<div>${r.t.toFixed(1)} 分钟：负极 <b>${r.neg.toFixed(1)}</b> mL，正极 <b>${r.pos.toFixed(1)}</b> mL</div>`).join(''); qBox.hidden = false; qg.arm(); status('看看你记下的几组数据，回答下面的问题。'); }
+            if (qBox.hidden && !bar.has('ratio')) { ctx1.innerHTML = rows.map((r) => `<div>${tHTML(`${r.t.toFixed(1)} 分钟：负极 <b>${r.neg.toFixed(1)}</b> mL，正极 <b>${r.pos.toFixed(1)}</b> mL`)}</div>`).join(''); qBox.hidden = false; qg.arm(); status('看看你记下的几组数据，回答下面的问题。'); }
           } else if (!big) status('记下了。气体还比较少，读数的误差相对大；等<b>负极管里有 8 mL 以上</b>时再记一组。');
           else status('记下了一组。再等一会儿，<b>再记一组</b>。');
         } }, '记下这一组');
@@ -498,7 +499,7 @@ export default {
           if (j === 2) return status('水通电分解成了两种不同的物质，说明它不是一种元素。');
           q2Box.hidden = true; done('what');
           const r = rows[rows.length - 1];
-          q3title.innerHTML = `课本给的是标准状况下的密度（氢气约 0.09 g/L，氧气约 1.43 g/L）；两管气体在同样的温度和压强下收集，室温让两边的密度按同一比例变小，所以算出的<b>比值</b>不受影响：<br>${r.neg.toFixed(1)} mL 氢气 × 0.09 g/L，${r.pos.toFixed(1)} mL 氧气 × 1.43 g/L。`;
+          q3title.innerHTML = tHTML(`课本给的是标准状况下的密度（氢气约 0.09 g/L，氧气约 1.43 g/L）；两管气体在同样的温度和压强下收集，室温让两边的密度按同一比例变小，所以算出的<b>比值</b>不受影响：<br>${r.neg.toFixed(1)} mL 氢气 × 0.09 g/L，${r.pos.toFixed(1)} mL 氧气 × 1.43 g/L。`);
           q3Box.hidden = false;
           status('对。生成的氢气由氢元素组成、氧气由氧元素组成，化学反应前后元素种类不变——所以<b>水由氢、氧两种元素组成</b>。');
         } })));

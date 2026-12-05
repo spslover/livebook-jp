@@ -11,6 +11,7 @@
 // 全部按公式当场算（src/lessons/kit/sun.js，tools/geo/sun_check.mjs 核对课本第 12 页和图 1.15 的数）。
 // 教学示意：大小、距离不按比例；一年按均匀走算（不计近日点、远日点快慢）；时刻是地方时，不计大气折射。
 import * as THREE from 'three';
+import { T, tHTML } from '../i18n/i18n.js';
 import { seg, slider, buttons, note } from './kit/ui.js';
 import { canvasTex } from './kit/props.js';
 import { groundLabel, airLabel, noteBadge } from './kit/labels.js';
@@ -158,9 +159,9 @@ export default {
     const drawTable = () => {
       if (!W) return;
       const names = Object.keys(S.rec), cell = (r, k) => (r[k] ? `${dur(r[k].len)}<br><small>${altText(r[k].noon)}</small>` : '');
-      W.table.innerHTML = names.length ? `<table class="rec"><tr><th></th>${KEY.map((k) => `<th>${k.name}</th>`).join('')}</tr>${names.map((n) => `<tr><th>${n}</th>${KEY.map((k) => `<td>${cell(S.rec[n], k.name)}</td>`).join('')}</tr>`).join('')}</table><p class="note">每格上面是昼长，下面是正午太阳高度。</p>` : '<p class="note">还没记：推着地球仪走到春分、夏至、秋分、冬至。</p>';
+      W.table.innerHTML = names.length ? `<table class="rec"><tr><th></th>${KEY.map((k) => `<th>${T(k.name)}</th>`).join('')}</tr>${names.map((n) => `<tr><th>${T(n)}</th>${KEY.map((k) => `<td>${cell(S.rec[n], k.name)}</td>`).join('')}</tr>`).join('')}</table><p class="note">${tHTML('每格上面是昼长，下面是正午太阳高度。')}</p>` : `<p class="note">${tHTML('还没记：推着地球仪走到春分、夏至、秋分、冬至。')}</p>`;
       const g = S.guess;
-      if (g != null && S.rec['哈尔滨']?.['夏至'] && S.rec['广州']?.['夏至']) W.table.insertAdjacentHTML('beforeend', `<p class="note">你猜：${ASK[1][g]}　实际：哈尔滨 ${dur(S.rec['哈尔滨']['夏至'].len)}，广州 ${dur(S.rec['广州']['夏至'].len)}</p>`);
+      if (g != null && S.rec['哈尔滨']?.['夏至'] && S.rec['广州']?.['夏至']) W.table.insertAdjacentHTML('beforeend', `<p class="note">${tHTML(`你猜：${ASK[1][g]}　实际：哈尔滨 ${dur(S.rec['哈尔滨']['夏至'].len)}，广州 ${dur(S.rec['广州']['夏至'].len)}`)}</p>`);
     };
 
     // ---- 你家的天空：今天太阳走过的路（实线），另一座城（虚线）；现在太阳在哪 ----

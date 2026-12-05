@@ -2,6 +2,7 @@
 // 滑动变阻器四个接线柱：A、B 在线圈两端（下面），C、D 在金属杆两端（上面）。要“一上一下”接入，滑片才能改变接入电路的电阻丝长度。
 // 接两个下接线柱：整根电阻丝都接进去，电阻最大且不变；接两个上接线柱：只接了金属杆，电阻几乎为 0。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { slider, buttons, goals, note, readout } from './kit/ui.js';
 import { Circuit, battery, switchPart, lampPart, meterPart, rheostatPart } from './kit/circuit.js';
 import { Bench } from './kit/bench.js';
@@ -110,7 +111,7 @@ export default {
         W.ask = (id) => {
           const c = Q[id](), sh = [0, 1, 2].sort(() => Math.random() - 0.5);
           S.asking = id;
-          qb.btns.forEach((b, j) => { b.innerHTML = c.opts[sh[j]]; b.onclick = () => { if (sh[j]) return ui.status('再想一想：电流要流过哪一段电阻丝？'); qb.el.hidden = true; S.asking = null; W.goal.done(id); ui.status(c.ok); }; });
+          qb.btns.forEach((b, j) => { b.innerHTML = tHTML(c.opts[sh[j]]); b.onclick = () => { if (sh[j]) return ui.status('再想一想：电流要流过哪一段电阻丝？'); qb.el.hidden = true; S.asking = null; W.goal.done(id); ui.status(c.ok); }; });
           qb.el.hidden = false; ui.status(c.q);
         };
         W.drop = () => { if (S.asking) { S.asking = null; qb.el.hidden = true; } };

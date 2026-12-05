@@ -9,6 +9,7 @@
 //   3. 换季节：7 月气压带、风带一起往北挪，1 月往南挪（图 3.11）。
 // 教学示意：环流圈的高度大大夸大了；风带的界线、季节移动的度数都是示意。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { seg, buttons, note } from './kit/ui.js';
 import { canvasTex } from './kit/props.js';
 import { airLabel, noteBadge } from './kit/labels.js';
@@ -229,7 +230,7 @@ export default {
       const y = Y(S.lat); g.fillStyle = '#c4462e'; g.beginPath(); g.moveTo(w - 8, y); g.lineTo(w - 18, y - 6); g.lineTo(w - 18, y + 6); g.fill(); g.textAlign = 'right'; g.fillText('船', w - 20, y);
       const spd = S.rot && cur.sv.k !== 'unknown' ? `<br>帆船走得动吗（示意）：<span class="sail-bar"><i style="width:${Math.round(cur.sv.rate * 100)}%"></i></span> ${SPEED[cur.sv.k]}` : '';
       const html = `船在 <b>${Math.abs(Math.round(S.lat))}°${S.lat >= 0 ? 'N' : 'S'}</b>，往西北偏北航行：${cur.w.dir}，<b>${cur.w.rel}</b>${cur.bn && S.rot ? `（${cur.bn.name}${cur.bn.p === 'H' ? '：气流下沉' : '：气流上升'}）` : ''}${spd}`;
-      if (W.read.dataset.h !== html) { W.read.innerHTML = html; W.read.dataset.h = html; }          // 开船时每帧都会进来：字没变就不动 DOM
+      if (W.read.dataset.h !== html) { W.read.innerHTML = tHTML(html); W.read.dataset.h = html; }          // 开船时每帧都会进来：字没变就不动 DOM
     };
     const drawLog = () => {
       if (!W) return;

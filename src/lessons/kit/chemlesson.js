@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { buttons, table } from './ui.js';
 import { canvasTex } from './props.js';
 import { h } from '../../ui/Panel.js';
+import { tHTML } from '../../i18n/i18n.js';
 
 let sheetTex = null;
 export function paperSheet(group, { w = 0.6, d = 0.3, x = 0, z = 0.03 } = {}) {
@@ -76,7 +77,20 @@ export function think({ title = '想一想', q, ctx = '', options, ok, wrong = [
   const el = h('div', { class: 'think', hidden: true }, h('div', { class: 'think-t' }, title), ctxEl, h('p', { class: 'think-q', html: q }), btns.el);
   const api = {
     el,
-    open() { const c = typeof ctx === 'function' ? ctx() : ctx; ctxEl.innerHTML = c || ''; ctxEl.hidden = !c; el.hidden = false; },
+    open() {
+      const c = typeof ctx === 'function' ? ctx() : ctx;
+      ctxEl.innerHTML = c || '';
+      if (c) {
+        const kids = [...ctxEl.children];
+        if (kids.length && kids.every((k) => k.tagName === 'DIV' || k.tagName === 'P')) {
+          for (const k of kids) k.innerHTML = tHTML(k.innerHTML);
+        } else {
+          ctxEl.innerHTML = tHTML(c);
+        }
+      }
+      ctxEl.hidden = !c;
+      el.hidden = false;
+    },
     close() { el.hidden = true; },
     get isOpen() { return !el.hidden; },
   };

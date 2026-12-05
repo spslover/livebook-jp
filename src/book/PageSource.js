@@ -7,6 +7,7 @@
 import './pdfCompatibility.js';
 import { getPdf, getLo, putLo } from './pdfStore.js';
 import { OFFLINE, OFFLINE_DATA, fileUrl } from '../content/index.js';
+import { T } from '../i18n/i18n.js';
 
 const fromB64 = (s) => (Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
 // 离线版：双击打开的网页不能从文件夹里读文件、起 worker，pdf.js 要的字库、解码器、worker 代码都打包在 HTML 里
@@ -60,6 +61,15 @@ export class PdfSource {
   get pageCount() { return this.pdf.numPages; }
   _render(i, H) {
     return this.q.run(H > 1000 ? 0 : 1, async () => {
+      if (i < 0 || i >= this.pdf.numPages) {
+        const ref = await this.pdf.getPage(1).catch(() => null);
+        const r1 = ref ? ref.getViewport({ scale: 1 }) : { width: 521.575, height: 737.008 };
+        if (ref) ref.cleanup();
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(H * r1.width / r1.height)); c.height = H;
+        const g = c.getContext('2d'); g.fillStyle = '#fbf8f0'; g.fillRect(0, 0, c.width, c.height);
+        return c;
+      }
       const page = await this.pdf.getPage(i + 1), v1 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: H / v1.height });
       const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
       await page.render({ canvas: c, viewport: vp, background: '#ffffff' }).promise;
@@ -75,8 +85,17 @@ export class PdfSource {
   }
   async url(kind, i) {
     const key = `${kind}${i}`;
-    if (!this.urls.has(key)) this.urls.set(key, this._render(i, HEIGHT[kind]).then((c) => new Promise((r) => c.toBlob((b) => r(URL.createObjectURL(b)), 'image/jpeg', 0.88))));
+    if (!this.urls.has(key)) {
+      this.urls.set(key, this._render(i, HEIGHT[kind])
+        .then((c) => new Promise((r) => c.toBlob((b) => r(b ? URL.createObjectURL(b) : null), 'image/jpeg', 0.88)))
+        .catch((e) => { this.urls.delete(key); throw e; }));
+    }
     return this.urls.get(key);
+  }
+  dispose() {
+    for (const p of this.urls.values()) p.then((u) => u && URL.revokeObjectURL(u)).catch(() => {});
+    this.urls.clear();
+    this.pdf.destroy?.().catch?.(() => {});
   }
   /** 课本这一页的文字（核对版本用） */
   async text(i) { const p = await this.pdf.getPage(i + 1); const t = await p.getTextContent(); return t.items.map((x) => x.str).join(''); }
@@ -102,7 +121,7 @@ class PlaceholderSource {
     const mx = 48 * k, top = 54 * k, bottom = PH * k - 50 * k;
     // 页眉：单元 / 课题（来自目录）
     g.fillStyle = '#7d8696'; g.font = `${10.5 * k}px "Songti SC", "STSong", serif`; g.textAlign = odd ? 'right' : 'left';
-    const head = [chap, sec].filter(Boolean).join('  ·  ');
+    const head = [chap, sec].filter(Boolean).map((t) => T(t)).join('  ·  ');
     if (head && printed > 0) g.fillText(head, odd ? W - mx : mx, 30 * k);
     g.strokeStyle = 'rgba(125,134,150,0.35)'; g.lineWidth = 0.8 * k; g.beginPath(); g.moveTo(mx, 36 * k); g.lineTo(W - mx, 36 * k); g.stroke();
     // 正文：一行行淡灰线（看着像书，读不出字）；活页的位置空出来
@@ -125,7 +144,7 @@ class PlaceholderSource {
       g.fillStyle = 'rgba(232,226,212,0.75)'; g.strokeStyle = 'rgba(125,134,150,0.5)'; g.lineWidth = 1 * k; g.setLineDash([5 * k, 4 * k]);
       g.beginPath(); g.roundRect(x0, y0, x1 - x0, y1 - y0, 8 * k); g.fill(); g.stroke(); g.setLineDash([]);
       g.fillStyle = '#6c7586'; g.textAlign = 'center'; g.font = `${12 * k}px "Songti SC", "STSong", serif`;
-      g.fillText((s.label || '').split('·')[0].trim(), (x0 + x1) / 2, y1 - 10 * k);
+      g.fillText(T((s.label || '').split('·')[0].trim()), (x0 + x1) / 2, y1 - 10 * k);
     }
     // 页码
     if (printed > 0) { g.fillStyle = '#7d8696'; g.font = `${10 * k}px "Times New Roman", serif`; g.textAlign = odd ? 'right' : 'left'; g.fillText(String(printed), odd ? W - mx : mx, PH * k - 24 * k); }

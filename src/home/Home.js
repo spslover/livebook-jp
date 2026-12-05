@@ -19,6 +19,8 @@ import { getBook, bookList, bookHref, getManifest, fileUrl, OFFLINE } from '../c
 import { offlineButton } from './offlinePack.js';
 import { FEATURES } from '../features.js';
 import { stamps, h } from '../ui/Panel.js';
+import { T } from '../i18n/i18n.js';
+import { getLocalJson } from '../ui/storage.js';
 import { tag, updateTags } from '../ui/tags.js';
 import { progress, bookmark } from './progress.js';
 import { paint, inked, hull, glassEdge } from '../live/ink.js';
@@ -57,7 +59,7 @@ export async function bootHome(stage, { enterBook = null, enterWorld = null } = 
   }
   document.body.classList.add('home');
   stage.enableTilt();          // 手机：跟着手机的倾斜轻轻转一点
-  document.title = '活页课本';
+  document.title = T('活页课本');
   const books = bookList().filter((b) => Object.keys(getBook(b.id).lessons).length);     // 还没有做好活页的书先不上桌
   const manifests = Object.fromEntries(await Promise.all(books.map(async (b) => [b.id, await getManifest(b.id)])));
   // 有没有书页图片（只在开发时用；线上只放封面，缓存里留着的旧图也不用）：没有的话，活页总览里的缩略图只写图号
@@ -93,6 +95,7 @@ export async function bootHome(stage, { enterBook = null, enterWorld = null } = 
     s.hot = 0;
   });
 
+  const ac = new AbortController();
   const group = new THREE.Group();
   stage.scene.add(group);
   const mood = windowLight(stage, new THREE.Vector3(0, 0, ROW_Z - 0.35));
@@ -183,7 +186,7 @@ export async function bootHome(stage, { enterBook = null, enterWorld = null } = 
   items.forEach((g) => place(g, stackPose(g)));
 
   // ---- 屏幕上的东西（都做成纸） ----
-  const saved = JSON.parse(localStorage.getItem('livebook.last') || 'null');
+  const saved = getLocalJson('livebook.last');
   const last = books.some((b) => b.id === saved?.book) ? saved : null;
   const next = nextLesson(books, last);
   const backBtn = h('button', { class: 'paper-btn', hidden: true, onclick: () => closeFan() }, '‹ 全部科目');
@@ -197,10 +200,10 @@ export async function bootHome(stage, { enterBook = null, enterWorld = null } = 
       next ? h('a', { class: 'note-card next', href: next.href }, h('small', {}, last ? '接着学' : '从这里开始'), h('b', {}, next.title), h('span', {}, next.where)) : null),
     h('footer', { class: 'home-foot' }, backBtn),          // 摊开一科时的“‹ 全部科目”
     homeLine(          // 左下角一行浅色小字：作者小签（指着出二维码）· 反馈与建议 · GitHub · 下载离线版（作者 2026-11-10：首页各种按钮太乱，收成一行）
-      authorCard(),
+      authorCard(ac.signal),
       h('a', { class: 'home-link', href: 'https://derekfuture.club/', target: '_blank', rel: 'noopener', title: '德里克未来：作者主页和联系方式（新窗口）' }, '联系我'),          // 作者 2026-11-13：主站 derekfuture.club 也是联系方式；交流群、微信都放在那边，公众号里不放（导流规范）
       feedbackButton(), githubButton(),
-      !OFFLINE && (FEATURES.offline || import.meta.env.DEV) ? offlineButton({ link: true }) : null,          // 开关在 src/features.js；离线版里不用再下载
+      !OFFLINE && (FEATURES.offline || import.meta.env.DEV) ? offlineButton({ link: true, signal: ac.signal }) : null,          // 开关在 src/features.js；离线版里不用再下载
       OFFLINE ? h('a', { class: 'home-link', href: 'https://livebook.derekfuture.club/', target: '_blank', rel: 'noopener' }, '联网后可回网站下载新版') : null));
   document.body.append(ui);
   document.querySelector('#loader')?.classList.add('done');
@@ -210,7 +213,7 @@ export async function bootHome(stage, { enterBook = null, enterWorld = null } = 
   const frame = (pts, el, { bottom = 76, minDist = 0, center = false } = {}) => {          // 下面只剩左下角一行小字：给桌上的几科多留点地方
     const ph = viewport.width <= 760, top = ui.querySelector('.home-top')?.getBoundingClientRect();
     const rect = { l: ph ? 8 : 56, r: viewport.width - (ph ? 8 : 56), t: ph && top ? top.bottom + 14 : 150, b: viewport.height - bottom };          // 手机：左右几乎贴边、从标题栏下面开始，桌上的几摞书尽量大、好点
-    if (viewport.landscape) {
+    if (viewport.landscape && top) {
       rect.l = top.left + 28 * viewport.scale;
       rect.r = top.right - 28 * viewport.scale;
       rect.t = top.bottom + 10 * viewport.scale;
@@ -353,7 +356,7 @@ export async function bootHome(stage, { enterBook = null, enterWorld = null } = 
   const surfaces = [...owners.keys()];
   const pickSubject = () => owners.get(ray.intersectObjects(surfaces, false)[0]?.object);
   const pickBook = () => { const fan = items.filter((g) => g.userData.s === open && g.userData.mode === 'fan'); const hit = ray.intersectObjects(fan.map((g) => g.userData.mesh), false)[0]; return hit ? fan.find((g) => g.userData.mesh === hit.object) : null; };
-  const canvas = document.getElementById('c'), ac = new AbortController(), on = { signal: ac.signal };
+  const canvas = document.getElementById('c'), on = { signal: ac.signal };
   canvas.addEventListener('pointermove', (e) => {
     if (leaving || landing) return;
     aim(e);
@@ -595,10 +598,11 @@ function tentCard(s) {
   for (let i = 0; i < 900; i++) { g.strokeStyle = `rgba(150,130,100,${Math.random() * 0.05})`; g.lineWidth = 1 + Math.random(); const x = Math.random() * W, y = Math.random() * H, a = Math.random() * Math.PI; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 10, y + Math.sin(a) * 10); g.stroke(); }     // 纸的纤维
   g.fillStyle = s.color; g.fillRect(0, 0, W, 9);
   g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-  g.fillStyle = '#2c3245'; g.font = '700 150px "Kaiti SC", "STKaiti", "KaiTi", serif'; g.fillText([...s.name].join(' '), W / 2, 172);
-  g.fillStyle = '#6b5f48'; g.font = '54px "Songti SC", "STSong", serif'; g.fillText(`${s.publisher} · ${s.books.length} 册 · ${s.leaves} 张活页`, W / 2, 262);
+  const nameText = T(s.name);
+  g.fillStyle = '#2c3245'; g.font = '700 150px "Kaiti SC", "STKaiti", "KaiTi", serif'; g.fillText([...nameText].length <= 4 ? [...nameText].join(' ') : nameText, W / 2, 172, W - 48);
+  g.fillStyle = '#6b5f48'; g.font = '54px "Songti SC", "STSong", serif'; g.fillText(`${T(s.publisher)} · ${s.books.length} ${T('册')} · ${s.leaves} ${T('张活页')}`, W / 2, 262, W - 48);
   g.fillStyle = s.color; g.font = '700 54px "Songti SC", "STSong", serif';          // 点一下会怎样（第一次来的人一看就知道）
-  g.fillText(s.name === '地理' ? '点一下 · 进入地理世界' : s.books.length > 1 ? '点一下 · 展开课本' : '点一下 · 打开课本', W / 2, 340);
+  g.fillText(T(s.name === '地理' ? '点一下 · 进入地理世界' : s.books.length > 1 ? '点一下 · 展开课本' : '点一下 · 打开课本'), W / 2, 340, W - 48);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16;
   const card = new THREE.Group();
   const face = new THREE.Mesh(new THREE.PlaneGeometry(CW, CH), new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.16 }));          // 立着的面太阳照得少：自己亮一点，字才清楚
@@ -844,10 +848,13 @@ function searchBox(books, manifests) {
   const input = h('input', { type: 'search', placeholder: '搜一节课或一张活页，比如“凸透镜”“电解水”' });
   const list = h('div', { class: 'search-list', hidden: true });
   input.addEventListener('input', () => {
-    const q = input.value.trim();
+    const q = input.value.trim().toLowerCase();
     list.innerHTML = '';
     if (!q) { list.hidden = true; return; }
-    const hits = entries.filter((e) => e.title.includes(q) || e.where.includes(q) || e.cap?.includes(q)).sort((a, b) => (a.kind === '活页' ? -1 : 0) - (b.kind === '活页' ? -1 : 0)).slice(0, 10);
+    const hits = entries.filter((e) =>
+      e.title.toLowerCase().includes(q) || e.where.toLowerCase().includes(q) || (e.cap || '').toLowerCase().includes(q)
+      || T(e.title).toLowerCase().includes(q) || T(e.where).toLowerCase().includes(q) || T(e.cap || '').toLowerCase().includes(q)
+    ).sort((a, b) => (a.kind === '活页' ? -1 : 0) - (b.kind === '活页' ? -1 : 0)).slice(0, 10);
     for (const e of hits) list.append(h('a', { href: e.href, class: 'search-item' }, h('i', { class: `k k-${e.kind}` }, e.kind), h('b', {}, e.title), h('span', {}, e.where)));
     if (!hits.length) list.append(h('div', { class: 'search-empty' }, '没有找到。试试换个词。'));
     list.hidden = false;
@@ -890,14 +897,16 @@ function openOverview(books, manifests, subjects, pagesOk) {
     tabs.append(h('span', { class: 'ov-subj', style: `--c:${s.color}` }, `${s.publisher} ${s.name}`));
     for (const b of s.books) tabs.append(h('button', { 'data-id': b.id, style: `--c:${s.color}`, onclick: () => show(b.id) }, b.vol));
   }
-  const sheet = h('div', { id: 'overview' },
+  let sheet;
+  const dismiss = () => { sheet?.remove(); removeEventListener('keydown', close); };
+  const close = (e) => { if (e.key === 'Escape') dismiss(); };
+  sheet = h('div', { id: 'overview' },
     h('div', { class: 'ov-paper' },
-      h('div', { class: 'ov-head' }, h('h2', {}, '活页总览'), tabs, h('button', { class: 'ov-close', onclick: () => sheet.remove() }, '合上 ×')),
+      h('div', { class: 'ov-head' }, h('h2', {}, '活页总览'), tabs, h('button', { class: 'ov-close', onclick: dismiss }, '合上 ×')),
       body));
-  const close = (e) => { if (e.key === 'Escape') { sheet.remove(); removeEventListener('keydown', close); } };
   addEventListener('keydown', close);
   document.body.append(sheet);
-  show(subjects[0].books[0].id);
+  if (subjects[0]?.books?.[0]) show(subjects[0].books[0].id);
 }
 
 // 左下角的作者小签：公众号头像 + 名字；悬停（手机上点一下）展开二维码。只放在首页，书里和活页里不打扰。
@@ -908,7 +917,7 @@ function homeLine(...items) {
   return h('nav', { class: 'home-line', 'aria-label': '关于、反馈与下载' }, ...kids);
 }
 
-function authorCard() {
+function authorCard(signal) {
   const card = h('div', { class: 'home-author' },
     h('div', { class: 'author-qr', role: 'dialog', 'aria-label': '公众号二维码' },
       h('img', { src: fileUrl('/brand/gzh-qr.jpg'), width: 132, height: 132, alt: '德里克的 AI 教学实验室 公众号二维码' }),
@@ -922,6 +931,6 @@ function authorCard() {
     card.classList.toggle('open', open);
     card.querySelector('.author-chip').setAttribute('aria-expanded', String(open));
   };
-  addEventListener('pointerdown', (e) => { if (!card.contains(e.target)) toggle(false); });
+  addEventListener('pointerdown', (e) => { if (!card.contains(e.target)) toggle(false); }, { signal });
   return card;
 }

@@ -6,6 +6,7 @@
 //   旋紧瓶盖后，溶进水里多少，瓶里的气体就少多少——软瓶被外面的大气压压瘪。振荡让溶解快得多（几秒），静置时很慢。
 //   瓶盖没旋紧：外面的空气从瓶口补进来，瓶子不瘪。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { buttons, seg, table } from './kit/ui.js';
 import { draggable, clamp, lerp } from './kit/interact.js';
 import { canvasTex } from './kit/props.js';
@@ -285,7 +286,7 @@ export default {
           } }]).el);
         const t1 = {
           el: t1El,
-          open() { ctx1.innerHTML = '<div>实验 6-3（倾倒二氧化碳）：下面的蜡烛先熄灭，上面的后熄灭</div>' + S.rows.map((r) => `<div>${r[0]}：${r[1]}</div>`).join(''); t1El.hidden = false; },
+          open() { ctx1.innerHTML = `<div>${tHTML('实验 6-3（倾倒二氧化碳）：下面的蜡烛先熄灭，上面的后熄灭')}</div>` + S.rows.map((r) => `<div>${tHTML(`${r[0]}：${r[1]}`)}</div>`).join(''); t1El.hidden = false; },
           close() { t1El.hidden = true; },
         };
         const next = h('button', { class: 'go big-next', hidden: true, onclick: () => ui.go(2) }, '掀开课本上的结论 →');

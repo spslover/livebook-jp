@@ -9,6 +9,7 @@ import { tag, tagFocus } from '../ui/tags.js';
 import { WorldNotebook } from './WorldNotebook.js';
 import { CSS3DObject } from 'three/examples/jsm/renderers/CSS3DRenderer.js';
 import { show, setShow, applyShow } from '../ui/prefs.js';
+import { T } from '../i18n/i18n.js';
 
 // 实验界面怎么摆：panel（左侧面板）| page（书即学案）| desk（桌上实验本）| card（极简卡片）
 // 实验面板摆在哪：float（默认：左侧悬浮的纸卡）| stand（立在书上）| panel（旧的网页面板）| page / desk / card（试验过的世界内记录）
@@ -272,10 +273,10 @@ export class LiveLayer {
       };
       const NAME = { cards: '观察卡片', steps: '底部步骤栏' };
       for (const k of inst.toggles) {
-        const label = NAME[k];
+        const label = T(NAME[k]);
         const b = document.createElement('button');
         b.className = 'show-tg'; b.innerHTML = ICON[k];
-        const sync = () => { b.classList.toggle('off', !show[k]); b.dataset.tip = `${label} · ${show[k] ? '显示中' : '已隐藏'}`; b.setAttribute('aria-label', `${label}：${show[k] ? '显示中，点一下隐藏' : '已隐藏，点一下显示'}`); };
+        const sync = () => { b.classList.toggle('off', !show[k]); b.dataset.tip = `${label} · ${T(show[k] ? '显示中' : '已隐藏')}`; b.setAttribute('aria-label', `${label}：${T(show[k] ? '显示中，点一下隐藏' : '已隐藏，点一下显示')}`); };
         b.onclick = (e) => { e.stopPropagation(); setShow(k, !show[k]); sync(); };
         sync(); toggles.push(b);
       }
@@ -356,7 +357,7 @@ export class LiveLayer {
       // 给左边纸卡、右边工具和底部步骤留出取景空间。预测结束步骤才出现，提前留好。
       const panel = this.panel.el;
       const left = (panel.offsetLeft + (panel.classList.contains('folded') ? 30 : panel.offsetWidth)) * viewport.scale;
-      const right = viewport.width - document.getElementById('viewctl').getBoundingClientRect().left + 8;
+      const right = viewport.width - (document.getElementById('viewctl')?.getBoundingClientRect().left ?? viewport.width) + 8;
       const bar = document.querySelector('.lbar');
       const rect = bar?.getBoundingClientRect();
       // 用视口坐标直接量，已经包含 CSS zoom、换行和安全区。栏还没显示时预留两行。
@@ -625,7 +626,7 @@ export class LiveLayer {
     if (!this._tipEl) { this._tipEl = document.createElement('div'); this._tipEl.className = 'hover-tip'; document.body.appendChild(this._tipEl); }
     const el = this._tipEl;
     if (!on) { el.classList.remove('on'); return; }
-    el.textContent = c.dataset.tip || (cur === 'grab' ? '按住拖动' : '点一下');
+    el.textContent = T(c.dataset.tip || (cur === 'grab' ? '按住拖动' : '点一下'));
     el.style.transform = `translate(${e.clientX + 16}px, ${e.clientY + 20}px)`;
     el.classList.add('on');
   }

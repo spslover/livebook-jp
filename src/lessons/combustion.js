@@ -10,6 +10,7 @@
 // 酒精灯有灯帽（kit/labops.js 的 lampCap）：点燃前取下放在桌上，用完用灯帽盖灭，再轻提一下、重新盖好。
 // 罩住的蜡烛：氧气减少到一定程度就熄灭了——这时罩子里的氧气约为原来的 3/4（体积分数约 16%），还剩不少。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import { buttons, seg, table } from './kit/ui.js';
 import { draggable, clamp } from './kit/interact.js';
 import { thermometer, glowTexture, canvasTex, textPlate } from './kit/props.js';
@@ -600,7 +601,7 @@ export default {
           if (S.seen.has('wi0')) no.push('热水中的白磷（通氧气前）');
           if (S.seen.has('wi1false')) yes.push('热水中的白磷（通氧气后）');
           if (S.seen.has('candle')) { yes.push('没罩的蜡烛'); no.push('罩住的蜡烛（熄灭了）'); }
-          ctxEl.innerHTML = `<div><b class="y">燃烧的：</b>${yes.join('、')}</div><div><b class="n">不燃烧的：</b>${no.join('、')}</div>`;
+          ctxEl.innerHTML = `<div>${tHTML(`<b class="y">燃烧的：</b>${yes.join('、')}`)}</div><div>${tHTML(`<b class="n">不燃烧的：</b>${no.join('、')}`)}</div>`;
           q.hidden = false;
           status('四件事都做完了。对照你记下的，回答下面的问题。');
         };

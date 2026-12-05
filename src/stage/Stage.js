@@ -191,6 +191,7 @@ export class Stage {
 
   resize() {
     const w = viewport.width, h = viewport.height;
+    if (!w || !h) return;
     this.renderer.setSize(w, h, false);
     this.css?.setSize(w, h);
     this.post?.setSize(w, h);

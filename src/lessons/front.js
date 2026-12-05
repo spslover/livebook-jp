@@ -11,6 +11,7 @@
 // 教学示意：竖直方向夸大了（真实锋面很平缓，冷锋通常比暖锋陡）；雨区画的是课本图 3.3、3.4 的情形
 // （冷锋降水主要在锋后、紧挨锋线；暖锋降水在锋前、范围宽）。实际的锋，降水也可能在别的位置，或者没有降水。
 import * as THREE from 'three';
+import { tHTML } from '../i18n/i18n.js';
 import strataJpg from './data/tex/strata-side.jpg';
 import landscapeJpg from './data/tex/landscape-top.jpg';
 import { stationAt, weatherAt as modelWeatherAt, frontPath } from './kit/front.js';
@@ -568,7 +569,7 @@ export default {
       if (d <= D0 && d >= D1) { for (const [y, col] of [[YT(now.T), '#c4462e'], [YP(now.P), '#2f62b0']]) { g.fillStyle = col; g.beginPath(); g.arc(X(d), y, 3.6, 0, 7); g.fill(); } }
       if (other && !S.map && S.trace[other].length > 1) { g.fillStyle = 'rgba(60,50,40,0.6)'; g.textAlign = 'center'; g.fillText(`虚线：${KIND[other].name}过你家时`, (L + R) / 2, 11); }
       const wx = observedWeather(S.kind, d, S.form), rainy = S.form >= 1 && wx.k === 'w2';
-      W.read.innerHTML = `<b style="color:#c4462e">${now.T.toFixed(0)} ℃</b>　<b style="color:#2f62b0">${now.P.toFixed(0)} hPa</b>　风力 ${now.wind} 级　${rainy ? '<b style="color:#2f62b0">下雨</b>' : '不下雨'}<br><small>数值是教学示意，变化的方向按课本</small>`;
+      W.read.innerHTML = tHTML(`<b style="color:#c4462e">${now.T.toFixed(0)} ℃</b>　<b style="color:#2f62b0">${now.P.toFixed(0)} hPa</b>　风力 ${now.wind} 级　${rainy ? '<b style="color:#2f62b0">下雨</b>' : '不下雨'}<br><small>数值是教学示意，变化的方向按课本</small>`);
     };
 
     // ---- 书和桌子淡出（只淡这一张活页打开的时候；关上时慢慢回来，dispose 时全部还原） ----
