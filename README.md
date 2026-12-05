@@ -1,151 +1,120 @@
-# 活页课本 · Livebook
+# 活頁教科書 · Livebook（多言語版 / Multilingual Edition / 多语版）
 
-让课本活起来：在书页上，亲手探索课本里的知识。
+[日本語](#日本語)（[詳細版](README.ja.md)） | [English](#english) ([Full Guide](README.en.md)) | [简体中文](#简体中文)（[完整版](README.zh-CN.md)）
 
-课本平放在桌上，可以点、拖着翻页；翻到有互动内容的那一页，点一下插图，它就在书页上“站”起来，等你动手去试、去改、去发现。
+---
 
-**在线体验：<https://livebook.derekfuture.club>**（电脑和手机都能打开）
+## 日本語
 
-网站上不放课本书页。想对照原书页，可以在书里自行导入这一版教材的 PDF，见下面的“看原书页”。
+教科書が、ページの上で動き出す――机に広げた教科書から、自分の手で試して学べるインタラクティブ教材です。
 
-## 现在有什么
+オリジナルの **[活頁教科書（Livebook）](https://livebook.derekfuture.club)**（© 2026 derekfuture）をベースに、**中国語・日本語・英語の多言語環境**を実装しました。
 
-人教版初中物理、化学、数学，高中物理、化学，以及初高中地理，共 28 册、220 张活页（“活页”就是书页上一张能动手的插图）：
+### 主な特長
 
-- **初中物理** 3 册：八年级上册、八年级下册、九年级全一册，65 张活页，覆盖 20 章和八上的绪言，从声、光、热到力、电、磁
-- **高中物理** 6 册：必修第一、二、三册，选择性必修第一、二、三册，36 张活页，以课本里的学生实验为主：打点计时器、平抛、向心力、单摆测重力加速度、游标卡尺和螺旋测微器、多用电表、测电动势和内阻、双缝干涉测波长、油膜法，还有电磁感应、断电自感、交变电流、洛伦兹力几个演示实验
-- **初中化学** 2 册：九年级上册、九年级下册，37 张活页，从氧气、二氧化碳、燃烧到金属、溶液和酸碱盐；其中 17 张能“钻进去看”分子、原子和离子怎么变化，每张都有“老师演示”
-- **高中化学** 5 册：必修第一、二册，选择性必修 1、2、3，38 张活页，从钠、氯、铁、硫、氮的性质，到原电池、电解、化学平衡、中和滴定和有机反应
-- **数学** 5 册：七年级上下册、八年级上下册、九年级上册，12 张活页，从有理数乘法、展开图、不等式到勾股定理、一次函数、反比例函数、抛物线的平移和圆周角
-- **地理** 7 册：初中七年级上册、八年级上下册，高中必修第一、二册和选择性必修 1、2，32 张活页，从地球运动、地形、喀斯特、断层褶皱到锋面、气压带风带、城市和工业区位
-- 物理、化学的每张活页是一次完整的探究：可以先猜一猜 → 动手做、自己读数 → 从自己的数据里得出规律 → 掀开课本上的结论对照，盖一个章；地理、数学的每张活页分三步：想一想 → 动手看 → 对照课本原文
+- **4つの言語モードを即時切り替え**：上部バーのスイッチから **中国語（中）**・**日中対照（双・既定）**・**日本語（日）**・**英語（英）** を選択可能（`localStorage` に保存）。
+- **日英ともに翻訳率 100%**：日本語辞書（`src/i18n/data/`）と英語辞書（`src/i18n/data-en/`）の双方が **28,732 / 28,732 キー**（約40.7万字・43バッチ）を網羅し、UI・本棚・目次・公開中の全220本の活頁に対応しています。
+- **全28冊・220本のインタラクティブ活頁**：人民教育出版社（人教版）の中学物理（3冊・65本）、高校物理（6冊・36本）、中学化学（2冊・37本）、高校化学（5冊・38本）、数学（5冊・12本）、地理（7冊・32本）を収録。
+- **探究フローと地理ワールド**：物理・化学は「予想 → 実験（自分で目盛りを読む） → まとめを比較してスタンプ」、地理・数学は「考えてみよう → 見てみよう → 教科書と比べる」で学習できます。地理ワールド（`/?subject=dili`）ではリアルタイムの日照を反映した3D地球儀や、ヒマラヤ・長白山の実地形モデルを体験できます。
+- **プライバシー配慮とオフライン対応**：リポジトリやサイトに教科書の紙面画像は含まれません。お手元の対応版 PDF をブラウザへ取り込むと原ページと並べて学習でき（PDF は端末内にのみ保存）、単一 HTML のオフライン版ビルドにも対応しています。
 
-首页是一张书桌，每一科一摞课本。点地理进到“地理世界”：一颗按此刻真实太阳照亮的地球，7 册课本围成一圈立在下面；地球上的小旗指向书里的活页，点下去书翻到那一页、活页在书页上打开；地球还能换成昼夜、板块、气压带来看。喜马拉雅、长白山两面旗会先俯冲到真实地形（卫星影像 + 高程），再把那一块切出来放到课本上，变成活页的模型。
-
-活页按电脑和投影设计；手机横过来也能用，操作和电脑上一样。首页的“下载离线版”是一个双击就能打开的网页，放进 U 盘、没有网也能用（导入过的课本 PDF 会一起打包）。
-
-之后会扩展到更多教材、年级和学科。
-
-## 用的是哪一版教材
-
-全部是**人民教育出版社**的教材（人教版）。初中物理、化学是《义务教育教科书》**2024 年版**：根据 2022 年版课程标准修订，封面印有“国家教材委员会专家委员会审核通过 2024”；初中数学五册、地理三册同样是根据 2022 年版课程标准修订的新版；高中物理、化学、地理都是《普通高中教科书》**2019 年版**。版本不对，页码、插图位置和章节都会对不上：
-
-| 教材 | 版本 | PDF 页数 | 编写依据 | 主编 |
-|---|---|---|---|---|
-| 人教版《物理 八年级上册》 | 2024 年版 | 170 | 《义务教育物理课程标准（2022年版）》 | 彭前程 |
-| 人教版《物理 八年级下册》 | 2024 年版 | 131 | 《义务教育物理课程标准（2022年版）》 | 彭前程 |
-| 人教版《物理 九年级全一册》 | 2024 年版 | 218 | 《义务教育物理课程标准（2022年版）》 | 彭前程 |
-| 人教版《物理 必修第一册》 | 2019 年版 | 134 | 《普通高中物理课程标准（2017年版）》 | 总主编 彭前程、黄恕伯；主编 彭前程、秦建云 |
-| 人教版《物理 必修第二册》 | 2019 年版 | 114 | 《普通高中物理课程标准（2017年版）》 | 总主编 彭前程、黄恕伯；主编 张颖、梁旭 |
-| 人教版《物理 必修第三册》 | 2019 年版 | 143 | 《普通高中物理课程标准（2017年版）》 | 总主编 彭前程、黄恕伯；主编 彭前程、秦建云 |
-| 人教版《物理 选择性必修第一册》 | 2019 年版 | 130 | 《普通高中物理课程标准（2017年版）》 | 总主编 彭前程、黄恕伯；主编 张颖、梁旭 |
-| 人教版《物理 选择性必修第二册》 | 2019 年版 | 122 | 《普通高中物理课程标准（2017年版）》 | 总主编 彭前程、黄恕伯；主编 谷雅慧、方贵荣 |
-| 人教版《物理 选择性必修第三册》 | 2019 年版 | 143 | 《普通高中物理课程标准（2017年版）》 | 总主编 彭前程、黄恕伯；主编 孙新、曹宝龙 |
-| 人教版《化学 九年级上册》 | 2024 年版 | 199 | 《义务教育化学课程标准（2022年版）》 | 王晶、郑长龙 |
-| 人教版《化学 九年级下册》 | 2024 年版 | 127 | 《义务教育化学课程标准（2022年版）》 | 王晶、郑长龙 |
-| 人教版《化学 必修第一册》 | 2019 年版 | 139 | 《普通高中化学课程标准（2017年版）》 | 总主编 王晶、郑长龙；主编 王晶、毕华林 |
-| 人教版《化学 必修第二册》 | 2019 年版 | 139 | 《普通高中化学课程标准（2017年版）》 | 总主编 王晶、郑长龙；主编 王晶、毕华林 |
-| 人教版《化学 选择性必修1 化学反应原理》 | 2019 年版 | 139 | 《普通高中化学课程标准（2017年版）》 | 总主编 王晶、郑长龙；主编 范楼珍、吴海建 |
-| 人教版《化学 选择性必修2 物质结构与性质》 | 2019 年版 | 115 | 《普通高中化学课程标准（2017年版）》 | 总主编 王晶、郑长龙；主编 吴国庆、李俊 |
-| 人教版《化学 选择性必修3 有机化学基础》 | 2019 年版 | 163 | 《普通高中化学课程标准（2017年版）》 | 总主编 王晶、郑长龙；主编 杜宝山 |
-| 人教版《数学 七年级上册》 | 根据 2022 年版课标修订 | 202 | 《义务教育数学课程标准（2022年版）》 | 王长平（执行主编 李海东，分册主编 王光明） |
-| 人教版《数学 七年级下册》 | 根据 2022 年版课标修订 | 202 | 《义务教育数学课程标准（2022年版）》 | 王长平（执行主编 李海东，分册主编 宋莉莉） |
-| 人教版《数学 八年级上册》 | 根据 2022 年版课标修订 | 182 | 《义务教育数学课程标准（2022年版）》 | 王长平（执行主编 李海东，分册主编 孙延洲） |
-| 人教版《数学 八年级下册》 | 根据 2022 年版课标修订 | 206 | 《义务教育数学课程标准（2022年版）》 | 王长平（执行主编 李海东，分册主编 张唯一） |
-| 人教版《数学 九年级上册》 | 根据 2022 年版课标修订 | 186 | 《义务教育数学课程标准（2022年版）》 | 王长平（执行主编 李海东，分册主编 王嵘） |
-| 人教版《地理 七年级上册》 | 根据 2022 年版课标修订 | 129 | 《义务教育地理课程标准（2022年版）》 | 樊杰、高俊昌（本册主编 李秀彬） |
-| 人教版《地理 八年级上册》 | 根据 2022 年版课标修订 | 133 | 《义务教育地理课程标准（2022年版）》 | 樊杰、高俊昌（本册主编 方修琦） |
-| 人教版《地理 八年级下册》 | 根据 2022 年版课标修订 | 118 | 《义务教育地理课程标准（2022年版）》 | 樊杰、高俊昌（本册主编 覃燕飞） |
-| 人教版《地理 必修第一册》 | 2019 年版 | 134 | 《普通高中地理课程标准（2017年版）》 | 总主编 樊杰、高俊昌；主编 李秀彬、丁尧清 |
-| 人教版《地理 必修第二册》 | 2019 年版 | 134 | 《普通高中地理课程标准（2017年版）》 | 总主编 樊杰、高俊昌；主编 袁书琪、刘健 |
-| 人教版《地理 选择性必修1 自然地理基础》 | 2019 年版 | 106 | 《普通高中地理课程标准（2017年版）》 | 总主编 樊杰、高俊昌；主编 袁孝亭、丁尧清 |
-| 人教版《地理 选择性必修2 区域发展》 | 2019 年版 | 102 | 《普通高中地理课程标准（2017年版）》 | 总主编 樊杰、高俊昌；主编 葛岳静、覃燕飞 |
-
-编著都是人民教育出版社 课程教材研究所。电子版在国家中小学智慧教育平台（basic.smartedu.cn）上。每册书末的“后记”写着编写依据，版权页写着主编，可以用来核对是不是这一版。
-
-## 看原书页：导入课本 PDF
-
-网站上不放课本书页（版权归出版社），书里是我们自己画的占位页，活页照常能用。想对照原书页，可以自行导入这一版教材的 PDF：
-
-1. 打开一本书，点右上角的“导入课本”，选择 PDF（也可以直接拖进页面）。
-2. 导入时会核对页数（见上表），对不上会提醒，可能不是同一版。
-3. PDF 只存在这台电脑的浏览器里，不上传。刷新、关掉浏览器以后都还在；换浏览器或换电脑要重新导入。
-
-手边没有 PDF 的话，最简单的办法是用 AI 助手，比如 WorkBuddy、豆包工作、千问办公：把教材名称告诉它，让它找一个下载教材的 skill，从国家中小学智慧教育平台下载。
-
-## 运行
-
-仓库里不带教材 PDF（版权归出版社），只带章节目录 `*.目录树.json`。教材 PDF 请自己准备（见上面的版本），按 `pdf/<科目>/<版本>/<册>.pdf` 放，和仓库里已有的目录树放在同一个文件夹：
-
-```
-pdf/
-├── 物理/人教版/  八年级上册.pdf  八年级下册.pdf  九年级全一册.pdf
-│                 必修第一册.pdf  必修第二册.pdf  必修第三册.pdf
-│                 选择性必修第一册.pdf  选择性必修第二册.pdf  选择性必修第三册.pdf
-├── 化学/人教版/  九年级上册.pdf  九年级下册.pdf
-│                 必修第一册.pdf  必修第二册.pdf  选择性必修1.pdf  选择性必修2.pdf  选择性必修3.pdf
-├── 数学/人教版/  七年级上册.pdf  七年级下册.pdf  八年级上册.pdf  八年级下册.pdf  九年级上册.pdf
-└── 地理/人教版/  七年级上册.pdf  八年级上册.pdf  八年级下册.pdf
-                  必修第一册.pdf  必修第二册.pdf  选择性必修1.pdf  选择性必修2.pdf
-```
-
-每本书对应哪个文件写在 `tools/pdf_paths.py`；运行 `python3 tools/pdf_paths.py` 可以看哪几本已经放好。
-
-然后：
+### クイックスタート
 
 ```bash
 npm install
-pip3 install pymupdf
-npm run pages      # 把 pdf/ 里的教材渲染成书页贴图，写到 public/books/<书>/{hi,lo}/（书页只在本地开发时用，网站上只放封面）
-npm run dev        # http://127.0.0.1:5188
+npm run dev        # プレースホルダページで即起動（http://127.0.0.1:5188）
 ```
 
-想用别的目录里的 PDF，设环境变量 `LIVEBOOK_PDF_DIR` 指向它（里面的结构和 `pdf/` 一样）。
+多言語辞書の検証・本番ビルド：
 
-部署：`./tools/deploy.sh`（Cloudflare Pages；会去掉书页图片，只留封面；先测改动的课和全部上线的课，过了才推送）。`--dry-run` 测到推送前为止；`--preview` 不上传，在本地空闲端口打开和线上一样的版本。
-离线版：`node tools/build_offline.mjs` 按物理、化学、数学、地理构建，排除未上线的书。双击 `dist-offline/<physics|chemistry|math|geography>/活页课本.html` 即可使用；网站下载用的是 `public/offline-<科目>.html` 和 `.zip`，每个文件不得超过 25 MiB。离线构建可用 `LB_OFFLINE_BOOKS`（逗号分隔的书 ID）指定要打包的册；这个变量不影响普通网站构建和开发服务器。
-
-教材路径按科目、版本和册次排列，例如 `/physics/pep/grade-8-vol-2`、`/geography/pep/selective-compulsory-1`（`pep` 表示人教版）；地理世界是 `/?subject=dili`。深链接：原有的 `?book=wuli-8x` 也可打开这本书（物理 `wuli-8s` `wuli-8x` `wuli-9` `wuli-hs1` `wuli-hs2` `wuli-hs3` `wuli-hsx1` `wuli-hsx2` `wuli-hsx3`，化学 `huaxue-9s` `huaxue-9x` `huaxue-hs1` `huaxue-hs2` `huaxue-hsx1` `huaxue-hsx2` `huaxue-hsx3`，数学 `shuxue-7s` `shuxue-7x` `shuxue-8s` `shuxue-8x` `shuxue-9s`，地理 `dili-7s` `dili-8s` `dili-8x` `dili-bx1` `dili-bx2` `dili-xb1` `dili-xb2`），`#p=23` 翻到 PDF 第 23 页，`#live=lever` 直接打开某张活页，`&pages=placeholder` 在本地假装没有书页图片（看线上没导入课本时的样子）。
-键盘：← → 翻页，T 目录，Esc 合上活页；老师演示时空格暂停。
-
-## 目录结构
-
-```
-tools/render_pages.py     PDF → public/books/<书>/{hi,lo}/NNN.jpg + book.json（页数、章节 → 页码）
-tools/find_bbox.py        根据图注框出插图的位置；手工修正写在 tools/bbox-overrides.json
-tools/gen_content.py      PLAN.md + bbox-overrides.json → src/content/books.json（每本书的活页在哪一页、哪个位置）
-tools/strip_pages.sh      部署时去掉书页图片，只留封面
-src/book/                 3D 书：纸张弯曲翻页、纸堆厚度、贴图分级加载、发光热点；书页从哪来（导入的 PDF、本地书页图片、占位页）、导入课本
-src/content/editions.js   每本书对应哪一版教材：书名、页数、平台上的地址
-src/home/                 书桌首页：每一科一摞书 + 一件东西 + 桌签；点一科摊开、拿一本进书；继续上次、活页总览、下载离线版
-src/world/                地理世界：地球、书圈、看法（昼夜 / 板块 / 气压带）、此刻的时间读数（GeoWorld.js）；俯冲用的真实地形（terrain.js）
-src/live/                 把图从书页上揭下来、弹出立体实验；课本插图画风（描边 + 分层上色）；
-                          高中地理书里的地球目录（World.js：点旗翻到那一页、活页从地球上长出来，俯冲进来的那块地形落到书页上变成模型）
-src/lessons/<id>.js       每张活页一个文件：预测题、结论、场景、物理 / 化学模型、面板控件
-src/lessons/kit/          共用的器材和交互：电路、光具座、测力计、磁体、化学玻璃仪器（chem.js）、液体和火焰（chemfx.js）、
-                          微观次元（microworld.js）、老师演示和步骤栏（lessonbar.js）、拖拽、读数卡……；
-                          地理的旗和章节（atlas.js）、地图标注（labels.js）、岩层贴图（strata.js），以及各张地理活页的模型
-src/ui/                   实验面板（预测 / 实验 / 结论、掀纸片、盖章）、3D 标签
-PLAN.md / PLAN-chem.md / PLAN-geo.md / PLAN-senior-physics.md / PLAN-senior-chemistry.md
-                          各科计划中的活页清单和完成状态
-DESIGN-物理.md / DESIGN-化学.md / DESIGN-数学.md / DESIGN-高中地理.md
-                          各科活页怎么做；docs/reviews/ 里是物理、化学的审课提示
-tools/geo/                地理用的工具：地形切片、Blender 烘焙模型、每张活页的检查脚本、预览图
-tools/build_offline.mjs   离线版（打包成一个 HTML，数据见 tools/offline_data.mjs）
-QUALITY.md                一张活页算“做好了”的标准
-tools/smoke.mjs、qa.mjs   冒烟测试（每张活页能不能打开）、质检（穿模、拿得到、流程、老师演示）
+```bash
+node tools/i18n_check.mjs          # 日本語カバレッジ・タグ整合性チェック
+node tools/i18n_check.mjs en       # 英語カバレッジ・タグ整合性チェック
+npm run build                      # 本番ビルド（dist/）
 ```
 
-## 再加一张活页
+> 対応する全28冊の版・PDFページ数・ローカル PDF レンダリング・ディレクトリ構成などの詳細は **[日本語版 README（詳細版）](README.ja.md)** をご覧ください。
 
-1. 在 `PLAN.md` 的表格里加一行（id、节、图号、PDF 页），运行 `python3 tools/find_bbox.py` 找插图位置，必要时在 `tools/bbox-overrides.json` 里手工修正，再运行 `python3 tools/gen_content.py`。
-2. 在 `src/lessons/` 新建 `<id>.js`，导出：
-   - `predict`（题目、选项、答案）、`need`（解锁结论的条件）、`conclusion`（课本结论、公式、解释、出处页码）；
-     地理、数学活页用 `flow: 'explore'`：`ask`（先问的问题）、`need`、`conclusion`（课本原文）；
-   - `create(ctx)`，返回 `{ group, size, view, mount(ui), update(dt), pointer }`。用 `ctx.ink` 里的 `paint / inked / hull / arrow / polyline` 画，风格就和其他实验一致；器材和交互尽量用 `src/lessons/kit/` 里现成的。
-3. 对照 `QUALITY.md` 和这一科的 `DESIGN-<科>.md` 自查：数据要学生自己读、规律要从学生自己的数据里得出。
+### ライセンス・出典
 
-## 版权
+- 上流プロジェクト：**[活頁教科書（Livebook）](https://livebook.derekfuture.club)**（© 2026 derekfuture）
+- ライセンス：[CC BY-NC-SA 4.0](LICENSE)（個人学習・学校教育での利用・改変・再配布はクレジット表示と同一ライセンス継承を条件に無償。商用利用不可）
+- 教科書内容の著作権は人民教育出版社に帰属します（PDF・紙面画像は同梱していません）。
 
-- 采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans)，见 [LICENSE](LICENSE)：个人学习、学校教学可以免费使用、修改、转发，需署名并用同样协议；不可商用，商用请联系作者。
-- 仓库和网站都不带教材 PDF 和课本书页（网站上只有封面）。看原书页请自行导入这一版教材的 PDF，文件只在这台电脑的浏览器里使用，不上传，仅供个人学习使用。
+---
+
+## English
+
+Bring textbooks to life — explore physics, chemistry, math, and geography with your own hands right on the page.
+
+Built on top of **[Livebook (活页课本)](https://livebook.derekfuture.club)** (© 2026 derekfuture), this repository adds a complete **Chinese / Japanese / English multilingual layer**.
+
+### Highlights
+
+- **4-mode language switcher**: Toggle between **Chinese (`中`)**, **Chinese–Japanese bilingual (`双`, default)**, **Japanese (`日`)**, and **English (`英`)** from the top bar (persisted in `localStorage`).
+- **100% Japanese & English coverage**: Independent Japanese (`src/i18n/data/`) and English (`src/i18n/data-en/`) dictionary chains cover all **28,732 / 28,732 keys** (~407,000 Chinese characters across 43 batches) across the UI, desk, catalog, and all 220 published live pages.
+- **28 PEP textbooks, 220 live pages**: Junior High Physics (3 vols, 65), Senior High Physics (6 vols, 36), Junior High Chemistry (2 vols, 37), Senior High Chemistry (5 vols, 38), Mathematics (5 vols, 12), and Geography (7 vols, 32).
+- **Guided inquiry & Geography World**: Physics & Chemistry walk through *Predict → Experiment & read instruments → Lift the conclusion & earn a stamp*; Geography & Math use *Think → Explore → Compare with the textbook*. **Geography World** (`/?subject=dili`) features a real-time sun-lit 3D globe and swoop-in satellite + elevation terrain blocks for the Himalayas and Changbai Mountain.
+- **Privacy-first & offline-ready**: No copyrighted textbook page images are hosted or bundled. Import your own matching PEP PDF directly in the browser (stored locally only, never uploaded), or export a single-file offline HTML bundle.
+
+### Quick Start
+
+```bash
+npm install
+npm run dev        # Runs out of the box with placeholder pages at http://127.0.0.1:5188
+```
+
+Verify translations and build:
+
+```bash
+node tools/i18n_check.mjs          # Verify Japanese coverage & HTML tag integrity
+node tools/i18n_check.mjs en       # Verify English coverage & HTML tag integrity
+npm run build                      # Production build → dist/
+```
+
+> See **[English README (Full Guide)](README.en.md)** for the full 28-volume edition table, local PDF rendering, offline bundle build, deep links, and project structure.
+
+### License & Attribution
+
+- Upstream project: **[Livebook (活页课本)](https://livebook.derekfuture.club)** (© 2026 derekfuture)
+- Licensed under [CC BY-NC-SA 4.0](LICENSE) (free for personal study and school teaching with attribution under the same license; non-commercial use only).
+- Textbook copyrights belong to People's Education Press (人民教育出版社); no PDFs or page images are included in this repository.
+
+---
+
+## 简体中文
+
+让课本活起来：在书页上，亲手探索课本里的知识。
+
+本仓库在原版 **[活页课本（Livebook）](https://livebook.derekfuture.club)**（© 2026 derekfuture）的基础上，构建了完整的 **中 / 日 / 英多语体系**。
+
+### 核心特性
+
+- **顶栏四语一键切换**：支持 **中文（中）**、**中日对照（双，默认）**、**日文（日）**、**英文（英）** 四种模式（偏好保存在 `localStorage`），打通中国课本与日本或英语课堂的理科术语体系。
+- **日英双语 100% 全量覆盖**：日文（`src/i18n/data/`）与英文（`src/i18n/data-en/`）两套独立词库均已完成 **28,732 / 28,732** 键（约 40.7 万字、43 个批次）全覆盖，涵盖书桌首页、章节目录、教材信息及全部 220 张上线活页。
+- **28 册人教版教材、220 张活页**：涵盖初中物理（3 册 65 张）、高中物理（6 册 36 张）、初中化学（2 册 37 张）、高中化学（5 册 38 张）、数学（5 册 12 张）与地理（7 册 32 张）。
+- **完整探究流程与地理世界**：物理/化学包含“预测 → 动手实验与亲自读数 → 对照课本结论并盖章”；地理/数学包含“想一想 → 动手看 → 对照课本原文”。进入 **地理世界**（`/?subject=dili`）可查看实时太阳光照 3D 地球，以及喜马拉雅、长白山的卫星影像与真实地形俯冲切片。
+- **本地隐私导入与离线版**：仓库与站点不附带教材书页图片；支持在浏览器本地导入对应版本 PDF 对照原书页（文件不上传），亦支持打包单文件 HTML 离线版供无网教室使用。
+
+### 快速启动
+
+```bash
+npm install
+npm run dev        # 无需 PDF，直接以占位页启动于 http://127.0.0.1:5188
+```
+
+多语词库校验与生产构建：
+
+```bash
+node tools/i18n_check.mjs          # 校验日文覆盖率与 HTML 标签完整性
+node tools/i18n_check.mjs en       # 校验英文覆盖率与 HTML 标签完整性
+npm run build                      # 生成生产构建（dist/）
+```
+
+> 完整的 28 册教材版本与页数对照表、本地 PDF 渲染、离线打包、深链接参数与目录结构请查看 **[简体中文完整版 README](README.zh-CN.md)**。
+
+### 版权与致谢
+
+- 上游项目：**[活页课本（Livebook）](https://livebook.derekfuture.club)**（© 2026 derekfuture）
+- 开源协议：[CC BY-NC-SA 4.0](LICENSE)（个人学习、学校教学可免费使用、修改、转发并需署名及相同协议共享；禁止商用）。
+- 教材内容版权归人民教育出版社所有；仓库与站点均不附带教材 PDF 与课本书页图片。
