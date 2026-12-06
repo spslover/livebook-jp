@@ -567,7 +567,28 @@ export function microWorld({ mode = 'holo', place = null, scene = litmusScene() 
       spot.position.copy(look).add(new THREE.Vector3(1.2, 2.2, 2.5)); spot.intensity = 60 * zoom;
       renderer.render(sc, cam);
     },
-    dispose() { removeEventListener('keydown', onKey, true); while (molecules.length) removeMol(molecules[0]); renderer.dispose(); root.remove(); },
+    dispose() {
+      removeEventListener('keydown', onKey, true);
+      while (molecules.length) removeMol(molecules[0]);
+      clearLayer();
+      for (const f of fx) { W0.remove(f.r, f.gl); f.r.material.dispose(); f.gl.material.dispose(); }
+      fx.length = 0;
+      const mats = new Set(), texs = new Set([fibTex, GLOW, RING]);
+      sc.traverse((o) => {
+        o.geometry?.dispose();
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+          if (m) { mats.add(m); if (m.map) texs.add(m.map); }
+        }
+      });
+      for (const m of Object.values(atomMat)) mats.add(m);
+      mats.add(paperMat); mats.add(waterMat); mats.add(surfMat); mats.add(bondMat); mats.add(linkMat);
+      for (const t of texs) t?.dispose?.();
+      for (const m of mats) m?.dispose?.();
+      atomGeo.dispose(); bondGeo.dispose(); dustG.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+      root.remove();
+    },
   };
   return api;
 }

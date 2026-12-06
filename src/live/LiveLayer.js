@@ -69,264 +69,287 @@ export class LiveLayer {
     catch (err) { this.opening = false; this.openError = err; throw err; }
     finally { this.loadingId = null; }
 
-    const [x0, y0, x1, y1] = spot.bbox;
-    const a = book.pageToWorld(spot.page, x0, y0, 0.002), b = book.pageToWorld(spot.page, x1, y1, 0.002);
-    const fw = Math.abs(b.x - a.x), fd = Math.abs(b.z - a.z);
-    const figCenter = a.clone().add(b).multiplyScalar(0.5);
+    let card = null, hole = null, crop = null, root = null, inst = null, tags = [], nb = null, board = null, toggles = [];
+    try {
+      const [x0, y0, x1, y1] = spot.bbox;
+      const a = book.pageToWorld(spot.page, x0, y0, 0.002), b = book.pageToWorld(spot.page, x1, y1, 0.002);
+      const fw = Math.abs(b.x - a.x), fd = Math.abs(b.z - a.z);
+      const figCenter = a.clone().add(b).multiplyScalar(0.5);
 
-    // 揭下来的原图
-    const src = textures.hiRes(spot.page) || textures.get(spot.page);
-    const crop = src.clone();
-    crop.repeat.set((x1 - x0) / book.PW, (y1 - y0) / book.PH);
-    crop.offset.set(x0 / book.PW, 1 - y1 / book.PH);
-    crop.needsUpdate = true;
-    const card = new THREE.Mesh(new THREE.PlaneGeometry(fw, fd), new THREE.MeshBasicMaterial({ map: crop, transparent: true }));
-    card.rotation.x = -Math.PI / 2;
-    card.position.copy(figCenter);
-    card.renderOrder = 3;
-    const hole = new THREE.Mesh(new THREE.PlaneGeometry(fw, fd), new THREE.MeshLambertMaterial({ map: holeTexture(), transparent: true, opacity: 0 }));
-    hole.rotation.x = -Math.PI / 2;
-    hole.position.copy(figCenter).y -= 0.0005;
-    hole.receiveShadow = true;
-    hole.renderOrder = 2;
-    const WD = spot.world || null;          // 地理的地球主探索：活页从地球上的一点长出来（pin）、整颗地球落下去换成活页里的（globe）、照旧从图里升起来（figure）
-    if (spot.noFigure || (WD && WD.mode !== 'figure')) card.visible = hole.visible = false;          // 不从某张图上揭下来：书页上不留白块
-    stage.scene.add(card, hole);
+      // 揭下来的原图
+      const src = textures.hiRes(spot.page) || textures.get(spot.page);
+      crop = src.clone();
+      crop.repeat.set((x1 - x0) / book.PW, (y1 - y0) / book.PH);
+      crop.offset.set(x0 / book.PW, 1 - y1 / book.PH);
+      crop.needsUpdate = true;
+      card = new THREE.Mesh(new THREE.PlaneGeometry(fw, fd), new THREE.MeshBasicMaterial({ map: crop, transparent: true }));
+      card.rotation.x = -Math.PI / 2;
+      card.position.copy(figCenter);
+      card.renderOrder = 3;
+      hole = new THREE.Mesh(new THREE.PlaneGeometry(fw, fd), new THREE.MeshLambertMaterial({ map: holeTexture(), transparent: true, opacity: 0 }));
+      hole.rotation.x = -Math.PI / 2;
+      hole.position.copy(figCenter).y -= 0.0005;
+      hole.receiveShadow = true;
+      hole.renderOrder = 2;
+      const WD = spot.world || null;          // 地理的地球主探索：活页从地球上的一点长出来（pin）、整颗地球落下去换成活页里的（globe）、照旧从图里升起来（figure）
+      if (spot.noFigure || (WD && WD.mode !== 'figure')) card.visible = hole.visible = false;          // 不从某张图上揭下来：书页上不留白块
+      stage.scene.add(card, hole);
 
-    // 立体实验
-    const root = new THREE.Group();
-    const scaler = new THREE.Group();
-    root.add(scaler);
-    stage.scene.add(root);
-    const tags = [];
-    // 世界内记录（page/desk/card）只在实验支持时才用；立板模式对所有实验都有效（手机上退回屏幕面板）
-    const MODE = UI_MODE;
-    const world = !!def.world && ['page', 'desk', 'card'].includes(MODE);
-    const stand = MODE === 'stand' && viewport.widePanel;
-    let frameDir = null;          // 实验自己指定的取景方向（世界坐标）；没指定就用 view 里的 elev / azim
-    const ctx = {
-      THREE, ink, camera: stage.camera, root: scaler, world, mode: world ? MODE : 'panel', spot,
-      tag: (text, cls, onClick) => { const t = tag(text, cls, onClick); tags.push(t); return t; },
-      prewarm: () => this._prewarm(),          // 活页里后加载的模型、材质好了以后调：在后台把它们的着色器先编好
-      ui: null,
-      // 让实验临时换个机位（例如“从光屏一侧透过透镜看”），back() 回到原来的机位
-      look: (localTarget, localDir, dist, onExit, opts = {}) => {
-        this._lookExit = onExit || null;
-        stage.zoomMin = opts.minZoom ?? null;          // opts.minZoom：这一处最多拉近到多少倍
-        const tgt = scaler.localToWorld(new THREE.Vector3(...localTarget));
-        const q = new THREE.Quaternion(); scaler.getWorldQuaternion(q);
-        this._prevShot ||= {
-          width: viewport.width, height: viewport.height,
-          target: stage.rig.target.clone(), dir: stage.rig.dir.clone(), dist: stage.rig.dist, minEl: stage.rig.minEl,
-          yaw: stage.user.yaw, pitch: stage.user.pitch, zoom: stage.user.zoom, pan: stage.user.pan.clone(),
-        };
-        stage.shot({ target: tgt, dir: new THREE.Vector3(...localDir).applyQuaternion(q), dist: dist * this.active.s * lookFit(stage), minEl: opts.minEl ?? (Math.abs(localDir[1]) < 0.05 ? 0 : 0.17) });     // 方向几乎水平：就是要平视（读量筒、温度计）          // opts.minEl：允许相机低于目标（站在地上抬头看）
-        tagFocus(tgt, dist * this.active.s * 0.35);
-      },
-      // 插针法等实验需要固定眼位，不能随屏宽改变眼睛到玻璃的距离。
-      lookFrom: (eye, target, onExit) => {
-        const dir = new THREE.Vector3(...eye).sub(new THREE.Vector3(...target));
-        const dist = dir.length();
-        ctx.look(target, dir.normalize().toArray(), dist / lookFit(stage), onExit);
-      },
-      // 实验换了一套器材（场景）以后，按新器材重新取景
-      reframe: () => requestAnimationFrame(() => this._reframe?.()),          // 地球主探索的“就地”模式：交给 World 取景（spot.world.reframe）
-      // 换一个取景方向（实验的局部坐标，从模型指向镜头），按新方向把器材完整框进画面，镜头平滑地转过去
-      aim: (localDir) => { const q = new THREE.Quaternion(); scaler.getWorldQuaternion(q); frameDir = new THREE.Vector3(...localDir).normalize().applyQuaternion(q); requestAnimationFrame(() => this._reframe?.()); },
-      back: () => this._back(),
-    };
-    ink.setLessonStyle(def.style);          // 实验自己的画风（例如 'paper'），只在搭这个实验的时候生效
-    const inst = def.create(ctx);
-    scaler.add(inst.group);
-
-    // 放在这一页中间，按页面大小缩放（书即学案模式：留在原图的位置，页面下半部分要留给表格）
-    const size = inst.size;   // { w, d, h }（实验自己的单位，米）
-    const inPage = world && MODE === 'page';
-    const spread = !inPage && inst.place === 'spread';          // 放在两页正中间、按整个对开页放大（地理：模型是主角，书还在）
-    const pageCenter = inPage
-      ? book.pageToWorld(spot.page, book.PW / 2, (y0 + y1) / 2 + 20, 0.004)
-      : spread ? new THREE.Vector3(0, Math.max(book.topHeight('left'), book.topHeight('right')) + 0.004, 0.02)
-      : new THREE.Vector3(side === 'left' ? -book.W / 2 : book.W / 2, book.topHeight(side) + 0.004, 0.02);
-    const s = inPage
-      ? Math.min((book.W * 0.94) / size.w, (book.H * 0.34) / size.d)
-      : spread ? Math.min((book.W * 1.7) / size.w, (book.H * 0.8) / size.d) * (inst.scale || 1)
-      : Math.min((book.W * 0.96) / size.w, (book.H * 0.62) / size.d) * (inst.scale || 1);
-    scaler.scale.setScalar(s);
-    root.position.copy(figCenter);
-    if (inst.card !== false) inst.group.add(ink.labBase(size.w * 1.06, size.d * 1.12, 0.012 / s));   // 实验台板（厚度约为书本单位里的 1.2 cm）
-
-    // 镜头：从实验的视角看
-    const v = (world && inst.worldView?.[MODE]) || inst.view || {};
-    const elev = THREE.MathUtils.degToRad(v.elev ?? 32), azim = THREE.MathUtils.degToRad(v.azim ?? 0);
-    const dir = new THREE.Vector3(Math.sin(azim) * Math.cos(elev), Math.sin(elev), Math.cos(azim) * Math.cos(elev));
-    const wide = viewport.widePanel;
-    stage.cameraOffsetX = world || stand ? 0 : wide ? panelOffsetX() : 0;
-    stage.cameraOffsetY = world || stand ? 0 : panelOffsetY(false, v.portraitBottomInset);
-    let look = pageCenter.clone().add(new THREE.Vector3(0, (size.h * s) * (v.lookY ?? 0.42), (v.lookZ ?? 0) * s));
-    const lessonDistance = () => stage.fitDistance(size.w * s, Math.max(size.h * s, size.d * s * 0.6), v.margin ?? 1.2);
-    let dist = lessonDistance();
-    let board = null;
-    if (stand) {
-      // 立板：立在对页上，朝着镜头；镜头往对页那边挪一点，让实验和立板都在画面里
-      const other = side === 'right' ? -1 : 1;
-      const el = document.createElement('section');
-      el.className = 'board';
-      const obj = new CSS3DObject(el);
-      const H = book.H * 0.46, k = (H / 1.42) / BOARD_PX;        // 立板：不到半页高，高约为宽的 1.42 倍
-      const LEAN = 0.36;                                            // 像画架一样往后斜靠
-      obj.scale.setScalar(k);
-      const base = new THREE.Vector3(other * book.W * 0.45, book.topHeight(other > 0 ? 'right' : 'left'), 0.2);
-      obj.position.copy(base).add(new THREE.Vector3(0, H / 2 + 0.01, 0));
-      stage.cssScene.add(obj);
-      // WebGL 里的“纸板”：给立板一个厚度和投影，像真的立在书上
-      const backing = new THREE.Mesh(new THREE.BoxGeometry(BOARD_PX * k * 1.02, H * 1.0, 0.012), new THREE.MeshLambertMaterial({ color: 0xf3ead6 }));
-      backing.position.copy(obj.position).add(new THREE.Vector3(0, 0, -0.008));
-      backing.castShadow = true;
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(BOARD_PX * k * 0.5, 0.012, 0.22), new THREE.MeshLambertMaterial({ color: 0xd9c9a6 }));
-      foot.position.copy(base).add(new THREE.Vector3(0, 0.006, -0.03));
-      foot.castShadow = foot.receiveShadow = true;
-      stage.scene.add(backing, foot);
-      board = { el, obj, backing, foot, base, H, k, lean: LEAN, yaw: 0, t: 0 };
-      el.style.height = `${(H / k) | 0}px`;
-      this.panel.setHost(el);
-      // 像真纸片一样：抓住上沿往下拉，卡片就躺倒在书页上；点一下躺着的卡片，它又立起来
-      const STAND = LEAN, LIE = 1.5;
-      board.leanTarget = STAND;
-      let grab = null;
-      el.addEventListener('pointerdown', (e) => {
-        const lying = board.leanTarget > 1;
-        if (!lying && !e.target.closest('.p-head')) return;
-        if (e.target.closest('button') && !lying) return;
-        grab = { y: e.clientY, l0: board.lean, moved: false };
-        el.setPointerCapture(e.pointerId);
-        e.preventDefault(); e.stopPropagation();
-      });
-      el.addEventListener('pointermove', (e) => {
-        if (!grab) return;
-        const dy = e.clientY - grab.y;
-        if (Math.abs(dy) > 4) grab.moved = true;
-        board.lean = board.leanTarget = Math.max(STAND - 0.15, Math.min(LIE, grab.l0 + dy * 0.006));
-      });
-      const drop = () => {
-        if (!grab) return;
-        const mid = (STAND + LIE) / 2;
-        board.leanTarget = grab.moved ? (board.lean > mid ? LIE : STAND) : (grab.l0 > 1 ? STAND : board.leanTarget);
-        board.vel = 0;
-        grab = null;
+      // 立体实验
+      root = new THREE.Group();
+      const scaler = new THREE.Group();
+      root.add(scaler);
+      stage.scene.add(root);
+      // 世界内记录（page/desk/card）只在实验支持时才用；立板模式对所有实验都有效（手机上退回屏幕面板）
+      const MODE = UI_MODE;
+      const world = !!def.world && ['page', 'desk', 'card'].includes(MODE);
+      const stand = MODE === 'stand' && viewport.widePanel;
+      let frameDir = null;          // 实验自己指定的取景方向（世界坐标）；没指定就用 view 里的 elev / azim
+      const ctx = {
+        THREE, ink, camera: stage.camera, root: scaler, world, mode: world ? MODE : 'panel', spot,
+        tag: (text, cls, onClick) => { const t = tag(text, cls, onClick); tags.push(t); return t; },
+        prewarm: () => this._prewarm(),          // 活页里后加载的模型、材质好了以后调：在后台把它们的着色器先编好
+        ui: null,
+        // 让实验临时换个机位（例如“从光屏一侧透过透镜看”），back() 回到原来的机位
+        look: (localTarget, localDir, dist, onExit, opts = {}) => {
+          this._lookExit = onExit || null;
+          stage.zoomMin = opts.minZoom ?? null;          // opts.minZoom：这一处最多拉近到多少倍
+          const tgt = scaler.localToWorld(new THREE.Vector3(...localTarget));
+          const q = new THREE.Quaternion(); scaler.getWorldQuaternion(q);
+          this._prevShot ||= {
+            width: viewport.width, height: viewport.height,
+            target: stage.rig.target.clone(), dir: stage.rig.dir.clone(), dist: stage.rig.dist, minEl: stage.rig.minEl,
+            yaw: stage.user.yaw, pitch: stage.user.pitch, zoom: stage.user.zoom, pan: stage.user.pan.clone(),
+          };
+          stage.shot({ target: tgt, dir: new THREE.Vector3(...localDir).applyQuaternion(q), dist: dist * this.active.s * lookFit(stage), minEl: opts.minEl ?? (Math.abs(localDir[1]) < 0.05 ? 0 : 0.17) });     // 方向几乎水平：就是要平视（读量筒、温度计）          // opts.minEl：允许相机低于目标（站在地上抬头看）
+          tagFocus(tgt, dist * this.active.s * 0.35);
+        },
+        // 插针法等实验需要固定眼位，不能随屏宽改变眼睛到玻璃的距离。
+        lookFrom: (eye, target, onExit) => {
+          const dir = new THREE.Vector3(...eye).sub(new THREE.Vector3(...target));
+          const dist = dir.length();
+          ctx.look(target, dir.normalize().toArray(), dist / lookFit(stage), onExit);
+        },
+        // 实验换了一套器材（场景）以后，按新器材重新取景
+        reframe: () => requestAnimationFrame(() => this._reframe?.()),          // 地球主探索的“就地”模式：交给 World 取景（spot.world.reframe）
+        // 换一个取景方向（实验的局部坐标，从模型指向镜头），按新方向把器材完整框进画面，镜头平滑地转过去
+        aim: (localDir) => { const q = new THREE.Quaternion(); scaler.getWorldQuaternion(q); frameDir = new THREE.Vector3(...localDir).normalize().applyQuaternion(q); requestAnimationFrame(() => this._reframe?.()); },
+        back: () => this._back(),
       };
-      el.addEventListener('pointerup', drop);
-      el.addEventListener('pointercancel', drop);
-      el.addEventListener('click', (e) => { if (board.leanTarget > 1) { e.stopPropagation(); e.preventDefault(); } }, true);
+      ink.setLessonStyle(def.style);          // 实验自己的画风（例如 'paper'），只在搭这个实验的时候生效
+      inst = def.create(ctx);
+      scaler.add(inst.group);
 
-      // 镜头：同时看到实验和立板
-      // 镜头：从正前方略高处看，实验和立板都在画面里
-      const x0 = Math.min(obj.position.x - (BOARD_PX * k) / 2, pageCenter.x - (size.w * s) / 2), x1 = Math.max(obj.position.x + (BOARD_PX * k) / 2, pageCenter.x + (size.w * s) / 2);
-      const tall = Math.max(H * 0.9, size.h * s);
-      look = new THREE.Vector3((x0 + x1) / 2, tall * 0.42, 0.08);
-      dist = stage.fitDistance((x1 - x0) * 1.04, tall * 1.2, 1.2);
-      dir.set(0, Math.sin(0.32), Math.cos(0.32));
-    }
-    if (inPage) {                 // 整个跨页都要看得到
-      look = new THREE.Vector3(side === 'right' ? book.W * 0.1 : -book.W * 0.1, 0.1, 0.08);
-      dist = stage.fitDistance(book.W * 2.0, book.H * 0.92, v.margin ?? 1.0);
-    } else if (world && MODE === 'desk') {
-      look = new THREE.Vector3(book.W * 0.55, 0.08, book.H * 0.22);
-      dist = stage.fitDistance(book.W * 1.6, book.H * 1.25, v.margin ?? 1.0);
-    }
-    this.bookShot = { width: viewport.width, height: viewport.height, target: stage.rig.target.clone(), dir: stage.rig.dir.clone(), dist: stage.rig.dist };
-    const holdShot = WD?.mode === 'globe';          // 整颗地球落下去：镜头等地球落好（release）再转到活页的取景
-    if (!holdShot) stage.shot({ target: look, dir, dist });
-    this._pendingShot = holdShot ? { target: look, dir, dist } : null;
+      // 放在这一页中间，按页面大小缩放（书即学案模式：留在原图的位置，页面下半部分要留给表格）
+      const size = inst.size;   // { w, d, h }（实验自己的单位，米）
+      const inPage = world && MODE === 'page';
+      const spread = !inPage && inst.place === 'spread';          // 放在两页正中间、按整个对开页放大（地理：模型是主角，书还在）
+      const pageCenter = inPage
+        ? book.pageToWorld(spot.page, book.PW / 2, (y0 + y1) / 2 + 20, 0.004)
+        : spread ? new THREE.Vector3(0, Math.max(book.topHeight('left'), book.topHeight('right')) + 0.004, 0.02)
+        : new THREE.Vector3(side === 'left' ? -book.W / 2 : book.W / 2, book.topHeight(side) + 0.004, 0.02);
+      const s = inPage
+        ? Math.min((book.W * 0.94) / size.w, (book.H * 0.34) / size.d)
+        : spread ? Math.min((book.W * 1.7) / size.w, (book.H * 0.8) / size.d) * (inst.scale || 1)
+        : Math.min((book.W * 0.96) / size.w, (book.H * 0.62) / size.d) * (inst.scale || 1);
+      scaler.scale.setScalar(s);
+      root.position.copy(figCenter);
+      if (inst.card !== false) inst.group.add(ink.labBase(size.w * 1.06, size.d * 1.12, 0.012 / s));   // 实验台板（厚度约为书本单位里的 1.2 cm）
 
-    const pageNum = spot.page - book.manifest.pageOffset;
-    let api, nb = null;
-    if (world) {
-      nb = new WorldNotebook({ mode: MODE, def, book, textures, stage, spot, root, onClose: () => this.close() });
-      api = nb.api;
-      document.body.classList.add('world-ui');
-    } else {
-      this.panel.home.classList.toggle('board', MODE === 'float');
-      this.panel.home.classList.remove('folded');
-      // 预测阶段：隐藏标签和会泄露答案的现象（实验自己实现 predicting(on)）
-      const onStep = (i) => { const on = i === 0 && !this.panel.explore; document.body.classList.toggle('predicting', on); this.active?.inst.predicting?.(on); inst.predicting?.(on); };
-      api = this.panel.open(def, { pageLabel: `课本第 ${pageNum} 页`, book: { base: this.content.base, PW: book.PW, real: this.textures.source.kind !== 'placeholder', pageUrl: (pg) => this.textures.source.url('hi', pg) }, onStep, onClose: () => (WD?.onClose ? WD.onClose() : this.close()), closeText: WD?.closeText, crumb: WD?.crumb, links: WD?.links, figText: WD?.figText, foldable: MODE === 'float' || stand,
-        onFold: (folded) => {
-          if (!stand) {
-            stage.cameraOffsetX = folded || !viewport.widePanel ? 0 : panelOffsetX();
-            stage.cameraOffsetY = panelOffsetY(folded, v.portraitBottomInset);
-          }
-          if (inst.panel === 'folded' || viewport.landscape) requestAnimationFrame(() => this.reframe());          // 面板先收着的活页（数学）：纸原来占满整个画面，面板一展开要重新取景，不然纸的一边就出画了
-        } });
-    }
-    ctx.ui = api;
-    if (world) inst.mountWorld?.(api); else { inst.mount?.(api); this.panel.arrange?.(); }
-    if (!world && !stand && inst.panel === 'folded' && MODE === 'float') this.panel.fold(true);          // 活页自己声明“面板先收着”（数学：整张纸是主角，提示写在纸上），收成左边一条书脊，点一下展开
-    // 实验声明了 toggles（例如 ['cards', 'steps']）：右下角视角按钮上面加两个显示开关；没声明的实验（物理）什么都不加
-    const toggles = [];
-    if (inst.toggles?.length) {
-      const ctl = document.getElementById('viewctl');
-      // 图标：观察卡片 = 一张带小尖角的标注卡；步骤栏 = 一张步骤清单（第一步打了勾）。关掉时加一道斜线
-      const svg = (body) => `<svg viewBox="0 0 22 22" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${body}<path class="slash" d="M4 18L18 4"/></svg>`;
-      const ICON = {
-        cards: svg('<path d="M5 4.5h12a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2H10l-3.2 3v-3H5a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z"/><path d="M6.5 8.3h9M6.5 11.3h5.5"/>'),
-        steps: svg('<path d="M3 5.8l1.6 1.6L7.4 4.4"/><circle cx="5" cy="11.2" r="1.5" fill="currentColor"/><circle cx="5" cy="16.6" r="1.5"/><path d="M10 5.9h9M10 11.2h9M10 16.6h6"/>'),      // 步骤清单：做完的打勾
-      };
-      const NAME = { cards: '观察卡片', steps: '底部步骤栏' };
-      for (const k of inst.toggles) {
-        const label = T(NAME[k]);
-        const b = document.createElement('button');
-        b.className = 'show-tg'; b.innerHTML = ICON[k];
-        const sync = () => { b.classList.toggle('off', !show[k]); b.dataset.tip = `${label} · ${T(show[k] ? '显示中' : '已隐藏')}`; b.setAttribute('aria-label', `${label}：${T(show[k] ? '显示中，点一下隐藏' : '已隐藏，点一下显示')}`); };
-        b.onclick = (e) => { e.stopPropagation(); setShow(k, !show[k]); sync(); };
-        sync(); toggles.push(b);
-      }
-      ctl?.prepend(...toggles);
-      applyShow(true);
-    }
-
-    this.hotspots.enabled = false;
-    document.body.classList.add('lesson-on'); document.getElementById('c').dataset.tip = '';
-    this.turnHint = landscapeHint();
-    const community = lessonCommunity({capture:()=>this.stage.snapshot(Math.min(viewport.width,1280),Math.round(Math.min(viewport.width,1280)*viewport.height/viewport.width)), lesson:spot.lesson, title:def.title, where: `${this.content.full || this.content.title || ''} · 第 ${pageNum} 页 · ${def.fig || ''}`});
-    document.getElementById('viewctl')?.append(community);
-    toggles.push(community);
-    document.body.classList.toggle('stand-ui', !!board);
-    ink.setLessonStyle(null);
-    this.active = { spot, def, inst, root, scaler, card, hole, crop, tags, nb, board, toggles, t: 0, from: figCenter, to: pageCenter, s, closing: false, world: WD, hold: WD?.mode === 'globe' };
-    if (WD?.mode === 'pin' || WD?.mode === 'globe') { root.position.copy(WD.mode === 'pin' && WD.from ? WD.from() : pageCenter); root.visible = false; }
-    this.opening = false;
-    this._prewarm();
-    // 实验搭好以后，按器材实际占的范围重新取景（实验里写的 size 只是估计，常常不准：器材出画或者太小）
-    const stepBar = viewport.phone ? document.querySelector('.lbar') : null;
-    this._reframe = null;
-    if (WD?.inplace && WD.reframe) {          // 就地（板块：地球就是书后上方那颗）：镜头由 World 安排
-      const A = this.active;
-      this._reframe = () => { if (this.active === A && !A.closing && !A.hold) { this._prevShot = null; this._lookExit = null; tagFocus(null); WD.reframe(A); } };
-    } else if (!world && !stand && (v.auto !== false || stepBar)) {
-      const A = this.active;
-      let usedLandscapeFrame = false;
-      this._reframe = () => {
-        if (this.active !== A || A.closing || A.hold) return;
-        // 手工机位只在手机横屏时接管。转回竖屏时还原一次，随后沿用实验自己的机位。
-        if (v.auto === false && !viewport.landscape && !usedLandscapeFrame) return;
-        this._prevShot = null; this._lookExit = null; tagFocus(null);
-        usedLandscapeFrame = viewport.landscape;
-        if (v.auto === false && !viewport.landscape) stage.shot({ target: look, dir, dist: lessonDistance() });
-        else this._autoFrame(A, frameDir || dir, v);
-      };
-      requestAnimationFrame(() => requestAnimationFrame(() => this._reframe?.()));
-      if (stepBar) {
-        // 预测结束或文字折行时才知道步骤栏实际占了多少。近看、演示和手调视角留给学生。
-        A.barObserver = new ResizeObserver(() => {
-          if (viewport.landscape && this.active === A && !A.closing && !A.hold && !this._prevShot &&
-              stepBar.classList.contains('do') && stepBar.offsetHeight) {
-            this._autoFrame(A, frameDir || dir, v, true);
-          }
+      // 镜头：从实验的视角看
+      const v = (world && inst.worldView?.[MODE]) || inst.view || {};
+      const elev = THREE.MathUtils.degToRad(v.elev ?? 32), azim = THREE.MathUtils.degToRad(v.azim ?? 0);
+      const dir = new THREE.Vector3(Math.sin(azim) * Math.cos(elev), Math.sin(elev), Math.cos(azim) * Math.cos(elev));
+      const wide = viewport.widePanel;
+      stage.cameraOffsetX = world || stand ? 0 : wide ? panelOffsetX() : 0;
+      stage.cameraOffsetY = world || stand ? 0 : panelOffsetY(false, v.portraitBottomInset);
+      let look = pageCenter.clone().add(new THREE.Vector3(0, (size.h * s) * (v.lookY ?? 0.42), (v.lookZ ?? 0) * s));
+      const lessonDistance = () => stage.fitDistance(size.w * s, Math.max(size.h * s, size.d * s * 0.6), v.margin ?? 1.2);
+      let dist = lessonDistance();
+      if (stand) {
+        // 立板：立在对页上，朝着镜头；镜头往对页那边挪一点，让实验和立板都在画面里
+        const other = side === 'right' ? -1 : 1;
+        const el = document.createElement('section');
+        el.className = 'board';
+        const obj = new CSS3DObject(el);
+        const H = book.H * 0.46, k = (H / 1.42) / BOARD_PX;        // 立板：不到半页高，高约为宽的 1.42 倍
+        const LEAN = 0.36;                                            // 像画架一样往后斜靠
+        obj.scale.setScalar(k);
+        const base = new THREE.Vector3(other * book.W * 0.45, book.topHeight(other > 0 ? 'right' : 'left'), 0.2);
+        obj.position.copy(base).add(new THREE.Vector3(0, H / 2 + 0.01, 0));
+        stage.cssScene.add(obj);
+        // WebGL 里的“纸板”：给立板一个厚度和投影，像真的立在书上
+        const backing = new THREE.Mesh(new THREE.BoxGeometry(BOARD_PX * k * 1.02, H * 1.0, 0.012), new THREE.MeshLambertMaterial({ color: 0xf3ead6 }));
+        backing.position.copy(obj.position).add(new THREE.Vector3(0, 0, -0.008));
+        backing.castShadow = true;
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(BOARD_PX * k * 0.5, 0.012, 0.22), new THREE.MeshLambertMaterial({ color: 0xd9c9a6 }));
+        foot.position.copy(base).add(new THREE.Vector3(0, 0.006, -0.03));
+        foot.castShadow = foot.receiveShadow = true;
+        stage.scene.add(backing, foot);
+        board = { el, obj, backing, foot, base, H, k, lean: LEAN, yaw: 0, t: 0 };
+        el.style.height = `${(H / k) | 0}px`;
+        this.panel.setHost(el);
+        // 像真纸片一样：抓住上沿往下拉，卡片就躺倒在书页上；点一下躺着的卡片，它又立起来
+        const STAND = LEAN, LIE = 1.5;
+        board.leanTarget = STAND;
+        let grab = null;
+        el.addEventListener('pointerdown', (e) => {
+          const lying = board.leanTarget > 1;
+          if (!lying && !e.target.closest('.p-head')) return;
+          if (e.target.closest('button') && !lying) return;
+          grab = { y: e.clientY, l0: board.lean, moved: false };
+          el.setPointerCapture(e.pointerId);
+          e.preventDefault(); e.stopPropagation();
         });
-        A.barObserver.observe(stepBar);
+        el.addEventListener('pointermove', (e) => {
+          if (!grab) return;
+          const dy = e.clientY - grab.y;
+          if (Math.abs(dy) > 4) grab.moved = true;
+          board.lean = board.leanTarget = Math.max(STAND - 0.15, Math.min(LIE, grab.l0 + dy * 0.006));
+        });
+        const drop = () => {
+          if (!grab) return;
+          const mid = (STAND + LIE) / 2;
+          board.leanTarget = grab.moved ? (board.lean > mid ? LIE : STAND) : (grab.l0 > 1 ? STAND : board.leanTarget);
+          board.vel = 0;
+          grab = null;
+        };
+        el.addEventListener('pointerup', drop);
+        el.addEventListener('pointercancel', drop);
+        el.addEventListener('click', (e) => { if (board.leanTarget > 1) { e.stopPropagation(); e.preventDefault(); } }, true);
+
+        // 镜头：同时看到实验和立板
+        // 镜头：从正前方略高处看，实验和立板都在画面里
+        const x0 = Math.min(obj.position.x - (BOARD_PX * k) / 2, pageCenter.x - (size.w * s) / 2), x1 = Math.max(obj.position.x + (BOARD_PX * k) / 2, pageCenter.x + (size.w * s) / 2);
+        const tall = Math.max(H * 0.9, size.h * s);
+        look = new THREE.Vector3((x0 + x1) / 2, tall * 0.42, 0.08);
+        dist = stage.fitDistance((x1 - x0) * 1.04, tall * 1.2, 1.2);
+        dir.set(0, Math.sin(0.32), Math.cos(0.32));
       }
+      if (inPage) {                 // 整个跨页都要看得到
+        look = new THREE.Vector3(side === 'right' ? book.W * 0.1 : -book.W * 0.1, 0.1, 0.08);
+        dist = stage.fitDistance(book.W * 2.0, book.H * 0.92, v.margin ?? 1.0);
+      } else if (world && MODE === 'desk') {
+        look = new THREE.Vector3(book.W * 0.55, 0.08, book.H * 0.22);
+        dist = stage.fitDistance(book.W * 1.6, book.H * 1.25, v.margin ?? 1.0);
+      }
+      this.bookShot = { width: viewport.width, height: viewport.height, target: stage.rig.target.clone(), dir: stage.rig.dir.clone(), dist: stage.rig.dist };
+      const holdShot = WD?.mode === 'globe';          // 整颗地球落下去：镜头等地球落好（release）再转到活页的取景
+      if (!holdShot) stage.shot({ target: look, dir, dist });
+      this._pendingShot = holdShot ? { target: look, dir, dist } : null;
+
+      const pageNum = spot.page - book.manifest.pageOffset;
+      let api;
+      if (world) {
+        nb = new WorldNotebook({ mode: MODE, def, book, textures, stage, spot, root, onClose: () => this.close() });
+        api = nb.api;
+        document.body.classList.add('world-ui');
+      } else {
+        this.panel.home.classList.toggle('board', MODE === 'float');
+        this.panel.home.classList.remove('folded');
+        // 预测阶段：隐藏标签和会泄露答案的现象（实验自己实现 predicting(on)）
+        const onStep = (i) => { const on = i === 0 && !this.panel.explore; document.body.classList.toggle('predicting', on); this.active?.inst.predicting?.(on); inst.predicting?.(on); };
+        api = this.panel.open(def, { pageLabel: `课本第 ${pageNum} 页`, book: { base: this.content.base, PW: book.PW, real: this.textures.source.kind !== 'placeholder', pageUrl: (pg) => this.textures.source.url('hi', pg) }, onStep, onClose: () => (WD?.onClose ? WD.onClose() : this.close()), closeText: WD?.closeText, crumb: WD?.crumb, links: WD?.links, figText: WD?.figText, foldable: MODE === 'float' || stand,
+          onFold: (folded) => {
+            if (!stand) {
+              stage.cameraOffsetX = folded || !viewport.widePanel ? 0 : panelOffsetX();
+              stage.cameraOffsetY = panelOffsetY(folded, v.portraitBottomInset);
+            }
+            if (inst.panel === 'folded' || viewport.landscape) requestAnimationFrame(() => this.reframe());          // 面板先收着的活页（数学）：纸原来占满整个画面，面板一展开要重新取景，不然纸的一边就出画了
+          } });
+      }
+      ctx.ui = api;
+      if (world) inst.mountWorld?.(api); else { inst.mount?.(api); this.panel.arrange?.(); }
+      if (!world && !stand && inst.panel === 'folded' && MODE === 'float') this.panel.fold(true);          // 活页自己声明“面板先收着”（数学：整张纸是主角，提示写在纸上），收成左边一条书脊，点一下展开
+      // 实验声明了 toggles（例如 ['cards', 'steps']）：右下角视角按钮上面加两个显示开关；没声明的实验（物理）什么都不加
+      if (inst.toggles?.length) {
+        const ctl = document.getElementById('viewctl');
+        // 图标：观察卡片 = 一张带小尖角的标注卡；步骤栏 = 一张步骤清单（第一步打了勾）。关掉时加一道斜线
+        const svg = (body) => `<svg viewBox="0 0 22 22" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${body}<path class="slash" d="M4 18L18 4"/></svg>`;
+        const ICON = {
+          cards: svg('<path d="M5 4.5h12a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2H10l-3.2 3v-3H5a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z"/><path d="M6.5 8.3h9M6.5 11.3h5.5"/>'),
+          steps: svg('<path d="M3 5.8l1.6 1.6L7.4 4.4"/><circle cx="5" cy="11.2" r="1.5" fill="currentColor"/><circle cx="5" cy="16.6" r="1.5"/><path d="M10 5.9h9M10 11.2h9M10 16.6h6"/>'),      // 步骤清单：做完的打勾
+        };
+        const NAME = { cards: '观察卡片', steps: '底部步骤栏' };
+        for (const k of inst.toggles) {
+          const label = T(NAME[k]);
+          const b = document.createElement('button');
+          b.className = 'show-tg'; b.innerHTML = ICON[k];
+          const sync = () => { b.classList.toggle('off', !show[k]); b.dataset.tip = `${label} · ${T(show[k] ? '显示中' : '已隐藏')}`; b.setAttribute('aria-label', `${label}：${T(show[k] ? '显示中，点一下隐藏' : '已隐藏，点一下显示')}`); };
+          b.onclick = (e) => { e.stopPropagation(); setShow(k, !show[k]); sync(); };
+          sync(); toggles.push(b);
+        }
+        ctl?.prepend(...toggles);
+        applyShow(true);
+      }
+
+      this.hotspots.enabled = false;
+      document.body.classList.add('lesson-on'); document.getElementById('c').dataset.tip = '';
+      this.turnHint = landscapeHint();
+      const community = lessonCommunity({capture:()=>this.stage.snapshot(Math.min(viewport.width,1280),Math.round(Math.min(viewport.width,1280)*viewport.height/viewport.width)), lesson:spot.lesson, title:def.title, where: `${this.content.full || this.content.title || ''} · 第 ${pageNum} 页 · ${def.fig || ''}`});
+      document.getElementById('viewctl')?.append(community);
+      toggles.push(community);
+      document.body.classList.toggle('stand-ui', !!board);
+      ink.setLessonStyle(null);
+      this.active = { spot, def, inst, root, scaler, card, hole, crop, tags, nb, board, toggles, t: 0, from: figCenter, to: pageCenter, s, closing: false, world: WD, hold: WD?.mode === 'globe' };
+      if (WD?.mode === 'pin' || WD?.mode === 'globe') { root.position.copy(WD.mode === 'pin' && WD.from ? WD.from() : pageCenter); root.visible = false; }
+      this.opening = false;
+      this._prewarm();
+      // 实验搭好以后，按器材实际占的范围重新取景（实验里写的 size 只是估计，常常不准：器材出画或者太小）
+      const stepBar = viewport.phone ? document.querySelector('.lbar') : null;
+      this._reframe = null;
+      if (WD?.inplace && WD.reframe) {          // 就地（板块：地球就是书后上方那颗）：镜头由 World 安排
+        const A = this.active;
+        this._reframe = () => { if (this.active === A && !A.closing && !A.hold) { this._prevShot = null; this._lookExit = null; tagFocus(null); WD.reframe(A); } };
+      } else if (!world && !stand && (v.auto !== false || stepBar)) {
+        const A = this.active;
+        let usedLandscapeFrame = false;
+        this._reframe = () => {
+          if (this.active !== A || A.closing || A.hold) return;
+          // 手工机位只在手机横屏时接管。转回竖屏时还原一次，随后沿用实验自己的机位。
+          if (v.auto === false && !viewport.landscape && !usedLandscapeFrame) return;
+          this._prevShot = null; this._lookExit = null; tagFocus(null);
+          usedLandscapeFrame = viewport.landscape;
+          if (v.auto === false && !viewport.landscape) stage.shot({ target: look, dir, dist: lessonDistance() });
+          else this._autoFrame(A, frameDir || dir, v);
+        };
+        requestAnimationFrame(() => requestAnimationFrame(() => this._reframe?.()));
+        if (stepBar) {
+          // 预测结束或文字折行时才知道步骤栏实际占了多少。近看、演示和手调视角留给学生。
+          A.barObserver = new ResizeObserver(() => {
+            if (viewport.landscape && this.active === A && !A.closing && !A.hold && !this._prevShot &&
+                stepBar.classList.contains('do') && stepBar.offsetHeight) {
+              this._autoFrame(A, frameDir || dir, v, true);
+            }
+          });
+          A.barObserver.observe(stepBar);
+        }
+      }
+      this.onChange?.(true);
+    } catch (err) {
+      this.opening = false;
+      this.openError = err;
+      ink.setLessonStyle(null);
+      try { inst?.dispose?.(); } catch {}
+      try { nb?.dispose(); } catch {}
+      try { this.turnHint?.remove(); } catch {}
+      try { this.panel.close(); } catch {}
+      if (board) {
+        try { stage.cssScene.remove(board.obj); board.el.remove(); } catch {}
+        for (const m of [board.backing, board.foot]) { try { stage.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } catch {} }
+        try { this.panel.setHost(null); } catch {}
+      }
+      for (const b of toggles) try { b.remove(); } catch {}
+      for (const t of tags) try { t.remove(); } catch {}
+      if (root) { try { stage.scene.remove(root); ink.disposeTree(root); } catch {} }
+      if (card) { try { stage.scene.remove(card); card.geometry.dispose(); card.material.dispose(); } catch {} }
+      if (hole) { try { stage.scene.remove(hole); hole.geometry.dispose(); hole.material.map?.dispose(); hole.material.dispose(); } catch {} }
+      try { crop?.dispose(); } catch {}
+      this.active = null;
+      this.hotspots.enabled = true;
+      document.body.classList.remove('lesson-on', 'world-ui', 'stand-ui', 'predicting');
+      throw err;
     }
-    this.onChange?.(true);
   }
 
   /** 让实验器材（不含标签）刚好完整地落在画面的可用区域里：按针孔相机严格计算所需距离 */
@@ -391,6 +414,8 @@ export class LiveLayer {
     const A = this.active;
     if (!A || A.closing) return;
     A.closing = true; tagFocus(null);
+    clearTimeout(this._warmT);
+    document.querySelector('.chart-zoom')?.click();
     A.barObserver?.disconnect();
     if (world) A.world = { ...(A.world || {}), ...world };          // 地球主探索：收回地球上那一点（pin）、换回地球（globe，一下子收掉）、沉回课本的图里（figure）
     const wm = A.world?.mode;
@@ -429,6 +454,7 @@ export class LiveLayer {
     const A = this.active;
     // 每一步单独接住：哪一步出错（例如某张活页自己的 dispose），后面照样收拾干净，最后一定回到“没开着活页”——不然书就再也翻不动了
     const safe = (fn) => { try { fn(); } catch (err) { rememberRuntimeError(err, `close ${A.spot?.lesson || ''}`); } };
+    clearTimeout(this._warmT);
     if (A.board) safe(() => {
       this.stage.cssScene.remove(A.board.obj);
       A.board.el.remove();

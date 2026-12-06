@@ -132,11 +132,14 @@ export function openFeedback(context = {}) {
       let total=0;
       for(const image of images){const blob=await (await fetch(image.src)).blob();total+=blob.size;data.append('images',blob,image.name+(image.name.includes('.')?'':(MIME_EXT[blob.type]||'.jpg')));}
       if(total>20*1024*1024)throw new Error(T('图片总大小请控制在 20 MB 内。'));
-      const response=await fetch('/api/feedback',{method:'POST',body:data});
+      const signal = typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(45000) : undefined;
+      const response=await fetch('/api/feedback',{method:'POST',body:data,signal});
       const result=await response.json().catch(()=>({}));
-      if(!response.ok || !result.ok)throw new Error(result.error || T('提交失败，内容已保留，请稍后重试。'));
+      if(!response.ok || !result.ok)throw new Error(result.error ? T(result.error) : T('提交失败，内容已保留，请稍后重试。'));
       sent=true;drafts.delete(key);
       const back=h('button',{type:'button',class:'fb-primary',onclick:()=>dialog.close()},context.lesson ? '回到实验' : '回到首页');
+      const attachInfo=h('small');
+      attachInfo.textContent=images.length ? `${T('已附页面信息和 ')}${images.length}${T(' 张图片')}` : T('已附页面信息');
       dialog.replaceChildren(h('section',{class:'fb-success'},
         h('div',{class:'fb-success-check','aria-hidden':'true'},svg('<path d="m5 12 4 4L19 6"/>')),
         h('h2',{id:'fb-title',tabindex:'-1'},'谢谢你，让活页更好一点'),
@@ -144,7 +147,7 @@ export function openFeedback(context = {}) {
         h('div',{class:'fb-success-summary'},
           h('strong',{},context.title || '活页课本首页'),
           h('p',{},message.value.trim()),
-          h('small',{},images.length ? `${T('已附页面信息和 ')}${images.length}${T(' 张图片')}` : '已附页面信息')),
+          attachInfo),
         back));
       dialog.scrollTop=0;
       dialog.querySelector('h2').focus({preventScroll:true});

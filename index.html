@@ -110,7 +110,7 @@
           + '<div class="acts"><button class="re">刷新再试</button><a class="tell" target="_blank" rel="noopener" href="' + tell + '">告诉我</a></div>';
         if (detail) { var sm = document.createElement('small'); sm.textContent = String(detail).slice(0, 200); el.appendChild(sm); }
         el.querySelector('.re').onclick = function () { location.reload(); };
-        var x = el.querySelector('.x'); if (x) x.onclick = function () { el.parentNode.removeChild(el); };
+        var x = el.querySelector('.x'); if (x) x.onclick = function () { el.parentNode && el.parentNode.removeChild(el); shown = null; };
         if (inLoader) { var m = loader.querySelector('.loader-msg'), b = loader.querySelector('.loader-bar'); if (kind !== 'slow') { if (m) m.style.display = 'none'; if (b) b.style.display = 'none'; } loader.appendChild(el); }
         else document.body.appendChild(el);
         shown = { el: el, inLoader: inLoader && kind !== 'slow' };

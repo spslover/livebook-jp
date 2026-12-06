@@ -29,18 +29,18 @@ for (const d of Object.values(DATA_EN)) registerDictEn(d);
 registerDictEn(UI_EN);
 
 // 语言切换器（右上角）：存偏好后刷新，整页按新语言重画
-addEventListener('DOMContentLoaded', () => {
+function initLangUI() {
   const seg = document.getElementById('lang-seg');
-  if (!seg) return;
-  for (const b of seg.querySelectorAll('button')) {
-    b.setAttribute('aria-pressed', String(getLang() === b.dataset.lang));
-    b.addEventListener('click', () => setLang(b.dataset.lang));
+  if (seg) {
+    for (const b of seg.querySelectorAll('button')) {
+      b.setAttribute('aria-pressed', String(getLang() === b.dataset.lang));
+      b.addEventListener('click', () => setLang(b.dataset.lang));
+    }
   }
   const hint = document.getElementById('hint');
   if (hint) hint.innerHTML = tHTML(hint.textContent.trim());
   const copy = document.getElementById('copy');
   if (copy) copy.innerHTML = tHTML(copy.textContent.trim());
-  // 顶栏静态文案（写在 index.html 里的按钮、品牌）：逐个文本节点翻译
   const cjk = (t) => /[一-鿿]/.test(t);
   const walk = (el) => {
     for (const n of [...el.childNodes]) {
@@ -48,11 +48,21 @@ addEventListener('DOMContentLoaded', () => {
       else if (n.nodeType === 1 && n.id !== 'stamp-count') walk(n);
     }
   };
-  for (const sel of ['#hud-top .brand', '#btn-shelf', '#btn-globe', '#btn-toc', '#btn-live']) {
+  for (const sel of ['#hud-top .brand', '#btn-shelf', '#btn-globe', '#btn-toc', '#btn-live', '#loader .loader-title', '#loader .loader-msg', '#drawer-title']) {
     const el = document.querySelector(sel);
     if (el) walk(el);
   }
-});
+  for (const sel of ['#btn-shelf', '#btn-globe', '#btn-toc', '#btn-live', '#btn-prev', '#btn-next']) {
+    const el = document.querySelector(sel);
+    if (!el) continue;
+    for (const attr of ['title', 'aria-label']) {
+      const val = el.getAttribute(attr);
+      if (val && cjk(val)) el.setAttribute(attr, T(val));
+    }
+  }
+}
+if (document.readyState === 'loading') addEventListener('DOMContentLoaded', initLangUI);
+else initLangUI();
 import { helpButton, firstLesson, firstStamp } from './ui/tips.js';
 
 const $ = (s) => document.querySelector(s);
@@ -161,22 +171,26 @@ async function bootBook(id, { stage = null, handoff = null } = {}) {
   stage.start();
 
   // ---------- 界面 ----------
-  const pageLabel = () => {
+  const pageLabel = (translated = true) => {
+    const tr = translated ? T : (s) => s;
     const [l, r] = book.spread, off = manifest.pageOffset;
-    const name = (i) => (i == null ? null : i === 0 ? T('封面') : i === manifest.pageCount - 1 ? T('封底') : i - off >= 1 ? `${T('第 ')}${i - off}${T(' 页')}` : T('前言·目录'));
-    if (book.current === 0) return T('封面');
-    if (book.current === book.leafCount) return T('封底');
+    const name = (i) => (i == null ? null : i === 0 ? tr('封面') : i === manifest.pageCount - 1 ? tr('封底') : i - off >= 1 ? `${tr('第 ')}${i - off}${tr(' 页')}` : tr('前言·目录'));
+    if (book.current === 0) return tr('封面');
+    if (book.current === book.leafCount) return tr('封底');
     const a = name(l), b = name(r);
-    if (l != null && r != null && l - off >= 1) return `${T('第 ')}${l - off}–${r - off}${T(' 页')}`;
+    if (l != null && r != null && l - off >= 1) return `${tr('第 ')}${l - off}–${r - off}${tr(' 页')}`;
     return b || a;
   };
   const updateUI = () => {
-    $('#page-label').textContent = T(pageLabel());
+    $('#page-label').textContent = pageLabel();
     $('#btn-prev').disabled = book.current === 0;
     $('#btn-next').disabled = book.current === book.leafCount;
     const ids = Object.keys(content.lessons);
     $('#stamp-count').textContent = `${ids.filter((id) => stamps.has(id)).length}/${ids.length}`;
   };
+  let toShelf = false;
+  let pendingLesson = null, pendingLessonTimer = 0;
+  const clearPendingLesson = () => { pendingLesson = null; clearTimeout(pendingLessonTimer); pendingLessonTimer = 0; };
   addEventListener('stamp', updateUI);
   addEventListener('stamp', firstStamp);          // 第一次做完一张活页：在“反馈”旁提一句
   book.on((type) => {
@@ -184,23 +198,23 @@ async function bootBook(id, { stage = null, handoff = null } = {}) {
     if (type === 'turned' && book.current > 0) {
       const pg = book.spread[1] ?? book.spread[0];
       bookmark.set(content.id, pg);
-      if (!live.isOpen) rememberLast({ book: content.id, page: pg, title: `${content.full} ${pageLabel()}`, where: '接着往下翻' });
+      if (!live.isOpen) rememberLast({ book: content.id, page: pg, title: `${content.full} ${pageLabel(false)}`, where: '接着往下翻' });
     }
-    if (type === 'turned' && pendingLesson) {
-      const s = pendingLesson; pendingLesson = null;
-      setTimeout(() => live.open(s), 350);
+    if (type === 'turned' && pendingLesson && book.queued == null && !toShelf && book.sideOf(pendingLesson.page) != null) {
+      const s = pendingLesson; clearPendingLesson();
+      pendingLessonTimer = setTimeout(() => { pendingLessonTimer = 0; if (!toShelf && !book.busy) live.open(s); }, 350);
     }
   });
   updateUI();
 
   // 翻页按钮：活页刚点了“放回书里”、还在收的那一秒里点，也要翻得动（先把它收完）
-  const turnPage = (dir) => { if (world?.busy) return; live.finishClosing(); if (live.isOpen) return; if (dir < 0) book.prev(); else book.next(); };
+  const turnPage = (dir) => { if (world?.busy) return; clearPendingLesson(); live.finishClosing(); if (live.isOpen) return; if (dir < 0) book.prev(); else book.next(); };
   $('#btn-prev').onclick = () => turnPage(-1);
   $('#btn-next').onclick = () => turnPage(1);
 
   // 翻到含有某页的跨页
-  let pendingLesson = null;
   const gotoPage = (idx, then) => {
+    clearPendingLesson();
     if (world) {          // 地球主探索：进活页走 World（上面不关、不重开，书跟着翻）；只翻页时先回到地球目录
       if (then) return world.enter(then.lesson);
       const go = () => book.turnTo(book.leafForPage(idx));
@@ -230,15 +244,18 @@ async function bootBook(id, { stage = null, handoff = null } = {}) {
     if (kind === 'toc') {
       $('#drawer-title').textContent = T('目录');
       const livePages = new Map(content.spots.map((s) => [s.page, s]));
-      for (const ch of manifest.chapters) {
-        body.append(h('div', { class: 'toc-ch', onclick: () => { gotoPage(ch.page); closeDrawer(); } }, ch.title, h('span', {}, ch.page == null || ch.page - off < 1 ? '' : ch.page - off)));
+      manifest.chapters.forEach((ch, ci) => {
+        const chPage = ch.page ?? ch.sections?.find((s) => s.page != null)?.page ?? null;
+        body.append(h('div', { class: 'toc-ch', onclick: () => { if (chPage != null) gotoPage(chPage); closeDrawer(); } }, ch.title, h('span', {}, ch.page == null || ch.page - off < 1 ? '' : ch.page - off)));
         ch.sections.forEach((sec, k) => {
-          const end = ch.sections[k + 1]?.page ?? manifest.chapters[manifest.chapters.indexOf(ch) + 1]?.page ?? manifest.pageCount;
-          const hasLive = [...livePages.keys()].some((p) => p >= sec.page && p < end);
-          body.append(h('div', { class: 'toc-sec', onclick: () => { gotoPage(sec.page); closeDrawer(); } },
-            h('div', {}, sec.title, hasLive ? h('b', { class: 'live-dot' }, ' ✦') : null), h('span', {}, sec.page - off)));
+          const nextSec = ch.sections.slice(k + 1).find((s) => s.page != null)?.page;
+          const nextChap = manifest.chapters.slice(ci + 1).find((c) => c.page != null)?.page;
+          const end = nextSec ?? nextChap ?? manifest.pageCount;
+          const hasLive = sec.page != null && [...livePages.keys()].some((p) => p >= sec.page && p < end);
+          body.append(h('div', { class: 'toc-sec', onclick: () => { if (sec.page != null) gotoPage(sec.page); closeDrawer(); } },
+            h('div', {}, sec.title, hasLive ? h('b', { class: 'live-dot' }, ' ✦') : null), h('span', {}, sec.page == null || sec.page - off < 1 ? '' : sec.page - off)));
         });
-      }
+      });
     } else if (kind === 'shelf') {
       $('#drawer-title').textContent = T('书架');
       for (const b of bookList()) {
@@ -265,15 +282,15 @@ async function bootBook(id, { stage = null, handoff = null } = {}) {
     drawer.hidden = false;
   };
   $('#btn-toc').onclick = () => (!drawer.hidden && drawerKind === 'toc' ? closeDrawer() : openDrawer('toc'));
-  $('#btn-live').onclick = () => openDrawer('live');
+  $('#btn-live').onclick = () => (!drawer.hidden && drawerKind === 'live' ? closeDrawer() : openDrawer('live'));
   // 回到书架：先合上书（开着活页就先收起），镜头回到合上的样子；把这一帧留给书架那边，换页面时先盖着，那边画好了再揭开——这本书接着从书桌上放回架上
   // 地理书回到地理世界（书圈里这本书转到正前方）：一样先合上书，那边接着这一帧把书升回书圈
   const toWorld = content.id.startsWith('dili-');
   if (toWorld) { $('#btn-shelf').textContent = T('‹ 地理世界'); $('#btn-shelf').title = T('回到地理世界：所有地理课本和那颗地球'); }
-  let toShelf = false;
   $('#btn-shelf').onclick = () => {
     if (toShelf) return;
     toShelf = true;
+    clearPendingLesson();
     closeDrawer(); hideHint();
     document.body.classList.add('shelf-leave');
     if (live.isOpen) live.close();
@@ -478,16 +495,25 @@ async function bootBook(id, { stage = null, handoff = null } = {}) {
     h('button', { class: 'reset', title: '复位视角（双击空白处）', onclick: () => { stage.resetView(); updateViewCtl(); } }, '⟲'),
     helpButton());          // “?”：怎么用（一张操作说明卡）
   document.body.append(viewctl);
-  function updateViewCtl() { setTimeout(() => viewctl.classList.toggle('changed', stage.viewChanged), 30); }
-  stage.updaters.add(() => { if (stage._interacting) updateViewCtl(); });
+  let vcTimer = 0;
+  function updateViewCtl() {
+    viewctl.classList.toggle('changed', stage.viewChanged);
+    clearTimeout(vcTimer);
+    vcTimer = setTimeout(() => viewctl.classList.toggle('changed', stage.viewChanged), 30);
+  }
+  stage.updaters.add(() => { if (stage._interacting) viewctl.classList.toggle('changed', stage.viewChanged); });
 
   addEventListener('keydown', (e) => {
-    if (document.querySelector('dialog:modal') || e.target.closest?.('input, textarea')) return;
-    if (e.key === 'Escape') { if (world && world.state === 'topic') world.toHub(); else if (live.isOpen) live.close(); else closeDrawer(); }
+    if (document.querySelector('dialog:modal') || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    if (e.key === 'Escape') {
+      const cz = document.querySelector('.chart-zoom');
+      if (cz) { cz.click(); return; }
+      if (world && world.state === 'topic') world.toHub(); else if (live.isOpen) live.close(); else closeDrawer();
+    }
     if (live.isOpen || world?.busy) return;
     if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); book.next(); hideHint(); }
     if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); book.prev(); }
-    if (e.key === 't' || e.key === 'T') openDrawer('toc');
+    if (e.key === 't' || e.key === 'T') (!drawer.hidden && drawerKind === 'toc' ? closeDrawer() : openDrawer('toc'));
   });
 
   let hintTimer = setTimeout(hideHint, 14000);
@@ -523,14 +549,18 @@ async function bootBook(id, { stage = null, handoff = null } = {}) {
   window.__lb = { stage, book, live, hotspots, textures, world };
 }
 
+let lastPath = location.pathname + location.search;
 // 从书架拿书进来以后（地址栏已经切到教材路径），按浏览器的“后退”：回到书架（重新加载）
-addEventListener('popstate', () => location.reload());
+addEventListener('popstate', () => { if (location.pathname + location.search !== lastPath) location.reload(); });
 
 
 // ?subject=dili：地理世界（一颗地球，所有地理课本围成一圈在它下面；src/world/GeoWorld.js）
 const start = params.get('subject') === 'dili' ? bootGeoWorld(new Stage($('#c')), { focus: params.get('focus') }) : BOOK_ID ? bootBook(BOOK_ID) : (() => {
   const stage = new Stage($('#c'));
-  return bootHome(stage, { enterBook: (id, handoff) => bootBook(id, { stage, handoff }), enterWorld: (focus, opts) => bootGeoWorld(stage, { focus, ...opts }) });
+  return bootHome(stage, {
+    enterBook: (id, handoff) => { lastPath = location.pathname + location.search; return bootBook(id, { stage, handoff }); },
+    enterWorld: (focus, opts) => { lastPath = location.pathname + location.search; return bootGeoWorld(stage, { focus, ...opts }); },
+  });
 })();
 start.catch((err) => {
   console.error(err);

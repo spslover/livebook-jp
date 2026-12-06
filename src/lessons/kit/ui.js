@@ -12,7 +12,7 @@ export function seg(label, options, onChange, { value = 0 } = {}) {
   const api = {
     el: h('div', { class: 'ctl' }, label ? h('div', { class: 'ctl-label' }, label) : null, h('div', { class: 'seg' }, btns)),
     get index() { return cur; },
-    get value() { return opts[cur].value; },
+    get value() { return opts[cur]?.value; },
     set(i, fire = false) {
       cur = i;
       if (i < 0) { btns.forEach((b) => b.classList.remove('on')); return; }
@@ -69,6 +69,7 @@ export function readout(items) {
     el,
     set(key, v, digits = 2) {
       const c = cells[key];
+      if (!c) return;
       c.last = v; c.digits = digits;
       // 学生要自己读的量：只在读对 / 偷看的那一刻打开；器材一变（读数变了），就又藏起来
       if (c.secret && c.open && c.shownAt !== null && !same(v, c.shownAt)) { c.open = false; c.shownAt = null; if (!c.peek.parentNode) c.label.append(c.peek); }
@@ -214,8 +215,8 @@ function zoomChart(canvas, height) {
   const home = canvas.parentNode, next = canvas.nextSibling;
   const wrap = h('div', { class: 'chart-zoom' }, h('div', { class: 'chart-zoom-paper' }, canvas, h('small', {}, T('点一下放回去'))));
   canvas.style.height = '';
-  if (height === null) wrap.firstElementChild.style.width = `min(1100px, 92vw, calc((100vh - 100px) * ${canvas.width / canvas.height}))`;
-  wrap.addEventListener('click', () => { canvas.style.height = height === null ? 'auto' : `${height}px`; home.insertBefore(canvas, next); wrap.remove(); });
+  if (height === null && canvas.height > 0) wrap.firstElementChild.style.width = `min(1100px, 92vw, calc((100vh - 100px) * ${canvas.width / canvas.height}))`;
+  wrap.addEventListener('click', () => { canvas.style.height = height === null ? 'auto' : `${height}px`; if (home?.isConnected) home.insertBefore(canvas, next); wrap.remove(); });
   document.body.append(wrap);
 }
 

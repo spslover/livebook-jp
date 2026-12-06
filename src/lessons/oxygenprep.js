@@ -200,7 +200,8 @@ export default {
       const qIn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
       if (K < 0.3) return { base: IN.lerp(UP, ease(K / 0.3)), q: qIn, u: 0 };
       const u = ease((K - 0.3) / 0.7), base = UP.lerp(PLUG_TABLE, u); base.y += Math.sin(Math.PI * u) * 0.03;
-      return { base, q: qIn.clone().slerp(qUp, u), u };
+      let preheatTimer = 0, holdTimer = 0;
+    return { base, q: qIn.clone().slerp(qUp, u), u };
     };
     const rebuildHose = () => {
       const d = dir(), m = mouthPos();
@@ -732,6 +733,7 @@ export default {
       if (S.warnT > 0) { S.warnT -= h; tags.warn.loc(group, -0.16, 0.22, 0).text(S.warnMsg); } else tags.warn.text('');
     };
 
+    let preheatTimer = 0, holdTimer = 0;
     return {
       group: root,
       pointer,
@@ -760,12 +762,12 @@ export default {
         const tilt = seg('试管口', ['略向下倾斜', '朝上（错误示范）'], (_, k) => A.tilt(k ? 'up' : 'down'));
         const end = seg('导管口', ['水槽里', '集气瓶①', '集气瓶②', '移出水面'], (_, k) => A.moveEnd(['water', 'jar0', 'jar1', 'air'][k]));
         const btns = buttons([
-          { text: '手握试管（检查气密性）', ghost: true, onClick: () => { A.hold(true); setTimeout(() => A.hold(false), 1400); } },
+          { text: '手握试管（检查气密性）', ghost: true, onClick: () => { clearTimeout(holdTimer); A.hold(true); holdTimer = setTimeout(() => { holdTimer = 0; A.hold(false); }, 1400); } },
           { text: '拔出 / 塞上橡胶塞', ghost: true, onClick: () => A.plug() },
           { text: '装高锰酸钾', ghost: true, onClick: () => A.dose() },
           { text: '放棉花', ghost: true, onClick: () => A.cotton() },
           { text: '点燃 / 熄灭酒精灯', ghost: true, onClick: () => A.light() },
-          { text: '预热，再对准药品', ghost: true, onClick: () => { if (!S.lit) return status('先点燃酒精灯。'); let i = 0; const tick = setInterval(() => { const nx = -0.262 + Math.sin(i * 0.5) * 0.04; S.travel += Math.abs(nx - S.lampX); S.lampX = nx; if (++i > 26) { clearInterval(tick); S.lampX = powderPos().x; } }, 60); } },
+          { text: '预热，再对准药品', ghost: true, onClick: () => { if (!S.lit) return status('先点燃酒精灯。'); clearInterval(preheatTimer); let i = 0; preheatTimer = setInterval(() => { const nx = -0.262 + Math.sin(i * 0.5) * 0.04; S.travel += Math.abs(nx - S.lampX); S.lampX = nx; if (++i > 26) { clearInterval(preheatTimer); preheatTimer = 0; S.lampX = powderPos().x; } }, 60); } },
           { text: '集气瓶①倒立在水槽中', ghost: true, onClick: () => A.jarIn(0) },
           { text: '集气瓶②倒立在水槽中', ghost: true, onClick: () => A.jarIn(1) },
           { text: '取出集气瓶①', ghost: true, onClick: () => A.jarOut(0) },
@@ -794,7 +796,7 @@ export default {
         if (!W || S.demo) return;
         if (!S.loose && S.powder && S.cotton && S.plug === 'in' && !S.seen.has('load')) { S.seen.add('load'); done('load'); }
       },
-      dispose() { bar.dispose(); bubs.dispose(); purple.dispose(); drip.dispose(); },
+      dispose() { clearInterval(preheatTimer); clearTimeout(holdTimer); bar.dispose(); bubs.dispose(); purple.dispose(); drip.dispose(); },
       debug: { get S() { return S; }, A, bar, jars, tube, endPiece, mouthPos, powderPos,
         picks: { tube: tubePick, plug: plugPick, spoon: spoonPick, cotton: cottonPick, lamp: lampPick, end: endPick, jar0: jars[0].pick, jar1: jars[1].pick, stick: stickPick, wire: wirePick },
         // tools/qa.mjs --flow：从头做到尾（和学生用鼠标走的是同一套拖放处理）

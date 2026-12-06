@@ -586,7 +586,22 @@ function skyView() {
       cam.lookAt(tg);
       renderer.render(sc, cam);
     },
-    dispose() { removeEventListener('keydown', onKey, true); renderer.dispose(); root.remove(); },
+    dispose() {
+      removeEventListener('keydown', onKey, true);
+      sc.background?.dispose?.();
+      const mats = new Set(), texs = new Set();
+      sc.traverse((o) => {
+        o.geometry?.dispose();
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+          if (m) { mats.add(m); if (m.map && m !== sunGlow.material) texs.add(m.map); }
+        }
+      });
+      for (const t of texs) t?.dispose?.();
+      for (const m of mats) m?.dispose?.();
+      renderer.dispose();
+      renderer.forceContextLoss();
+      root.remove();
+    },
   };
   return api;
 }

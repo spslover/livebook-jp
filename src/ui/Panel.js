@@ -27,11 +27,12 @@ export function h(tag, attrs = {}, ...kids) {
 function sharp(c) {
   const d = Math.min(3, Math.max(2, devicePixelRatio || 1) * 1.25), P = HTMLCanvasElement.prototype, W = Object.getOwnPropertyDescriptor(P, 'width'), H = Object.getOwnPropertyDescriptor(P, 'height');
   let lw = W.get.call(c), lh = H.get.call(c), ctx = null;
-  const apply = () => { W.set.call(c, Math.round(lw * d)); H.set.call(c, Math.round(lh * d)); ctx?.setTransform(d, 0, 0, d, 0, 0); };
+  const scaleOf = () => Math.min(d, 2048 / Math.max(1, lw, lh));
+  const apply = () => { const s = scaleOf(); W.set.call(c, Math.round(lw * s)); H.set.call(c, Math.round(lh * s)); ctx?.setTransform(s, 0, 0, s, 0, 0); };
   Object.defineProperty(c, 'width', { get: () => lw, set: (v) => { lw = +v; apply(); } });
   Object.defineProperty(c, 'height', { get: () => lh, set: (v) => { lh = +v; apply(); } });
   const gc = c.getContext.bind(c);
-  c.getContext = (type, o) => { const x = gc(type, o); if (type === '2d' && !ctx) { ctx = x; ctx.setTransform(d, 0, 0, d, 0, 0); } return x; };
+  c.getContext = (type, o) => { const x = gc(type, o); if (type === '2d' && !ctx) { ctx = x; const s = scaleOf(); ctx.setTransform(s, 0, 0, s, 0, 0); } return x; };
   apply(); return c;
 }
 
@@ -45,7 +46,7 @@ function pageCrop(book, page, [x0, y0, x1, y1]) {
     backgroundSize: `${(book.PW / (x1 - x0)) * 100}% auto`,
     backgroundPosition: `${(x0 / (book.PW - (x1 - x0))) * 100}% ${(y0 / (PH - (y1 - y0))) * 100}%`,
   });
-  (book.pageUrl ? book.pageUrl(page) : Promise.resolve(`${book.base}hi/${String(page).padStart(3, '0')}.jpg`)).then((u) => { if (u) el.style.backgroundImage = `url(${u})`; });
+  (book.pageUrl ? book.pageUrl(page) : Promise.resolve(`${book.base}hi/${String(page).padStart(3, '0')}.jpg`)).then((u) => { if (u) el.style.backgroundImage = `url("${u}")`; }).catch(() => {});
   return el;
 }
 
