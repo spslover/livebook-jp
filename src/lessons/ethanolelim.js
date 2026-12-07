@@ -139,7 +139,7 @@ export default {
       }
       @media(max-width:760px){
         html:not(.phone-scaled) #panel[data-elim-panel]:not(.folded) {height:43vh}
-        html:not(.phone-scaled) body:not(:has(#panel.folded)) .lbar[data-elim-bar] {bottom:calc(43vh + 12px)}
+        html:not(.phone-scaled) body:not(.panel-folded) .lbar[data-elim-bar] {bottom:calc(43vh + 12px)}
         .tag3d.elim-name {padding:1px 2px}
         .tag3d.elim-name span {display:block}
         .tag3d.elim-flask-name {margin-left:-57px;margin-top:-12px}

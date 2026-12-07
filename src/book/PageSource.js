@@ -38,6 +38,9 @@ class Queue {
   run(prio, fn) {
     return new Promise((resolve, reject) => { this.jobs.push({ prio, fn, resolve, reject }); this.jobs.sort((a, b) => a.prio - b.prio); this._next(); });
   }
+  clear(err = new Error('cancelled')) {
+    for (const j of this.jobs.splice(0)) j.reject(err);
+  }
   async _next() {
     if (this.busy || !this.jobs.length) return;
     this.busy = true;
@@ -49,7 +52,7 @@ class Queue {
 }
 
 export class PdfSource {
-  constructor(bookId, pdf) { this.kind = 'pdf'; this.bookId = bookId; this.pdf = pdf; this.q = new Queue(); this.urls = new Map(); }
+  constructor(bookId, pdf) { this.kind = 'pdf'; this.bookId = bookId; this.pdf = pdf; this.q = new Queue(); this.urls = new Map(); this._disposed = false; }
   static async open(bookId, data) {
     const pdfjs = (await import('./pdfEngine.js')).engine();          // pdf.js 很大，用到时才加载（见 pdfEngine.js）
     const files = OFFLINE
@@ -60,21 +63,30 @@ export class PdfSource {
   }
   get pageCount() { return this.pdf.numPages; }
   _render(i, H) {
+    if (this._disposed) return Promise.reject(new Error('PdfSource disposed'));
     return this.q.run(H > 1000 ? 0 : 1, async () => {
+      if (this._disposed) throw new Error('PdfSource disposed');
       if (i < 0 || i >= this.pdf.numPages) {
         const ref = await this.pdf.getPage(1).catch(() => null);
-        const r1 = ref ? ref.getViewport({ scale: 1 }) : { width: 521.575, height: 737.008 };
-        if (ref) ref.cleanup();
-        const c = document.createElement('canvas');
-        c.width = Math.max(1, Math.round(H * r1.width / r1.height)); c.height = H;
-        const g = c.getContext('2d'); g.fillStyle = '#fbf8f0'; g.fillRect(0, 0, c.width, c.height);
-        return c;
+        try {
+          const r1 = ref ? ref.getViewport({ scale: 1 }) : { width: 521.575, height: 737.008 };
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(H * r1.width / r1.height)); c.height = H;
+          const g = c.getContext('2d'); g.fillStyle = '#fbf8f0'; g.fillRect(0, 0, c.width, c.height);
+          return c;
+        } finally {
+          ref?.cleanup();
+        }
       }
-      const page = await this.pdf.getPage(i + 1), v1 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: H / v1.height });
-      const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-      await page.render({ canvas: c, viewport: vp, background: '#ffffff' }).promise;
-      page.cleanup();
-      return c;
+      const page = await this.pdf.getPage(i + 1);
+      try {
+        const v1 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: H / v1.height });
+        const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+        await page.render({ canvas: c, viewport: vp, background: '#ffffff' }).promise;
+        return c;
+      } finally {
+        page.cleanup();
+      }
     });
   }
   async image(kind, i) {
@@ -84,15 +96,19 @@ export class PdfSource {
     return flip(c);
   }
   async url(kind, i) {
+    if (this._disposed) return null;
     const key = `${kind}${i}`;
     if (!this.urls.has(key)) {
       this.urls.set(key, this._render(i, HEIGHT[kind])
-        .then((c) => new Promise((r) => c.toBlob((b) => r(b ? URL.createObjectURL(b) : null), 'image/jpeg', 0.88)))
+        .then((c) => new Promise((r) => c.toBlob((b) => r(b && !this._disposed ? URL.createObjectURL(b) : null), 'image/jpeg', 0.88)))
         .catch((e) => { this.urls.delete(key); throw e; }));
     }
     return this.urls.get(key);
   }
   dispose() {
+    if (this._disposed) return;
+    this._disposed = true;
+    this.q.clear(new Error('PdfSource disposed'));
     for (const p of this.urls.values()) p.then((u) => u && URL.revokeObjectURL(u)).catch(() => {});
     this.urls.clear();
     this.pdf.destroy?.().catch?.(() => {});

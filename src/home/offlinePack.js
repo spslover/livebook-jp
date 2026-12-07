@@ -19,7 +19,13 @@ const el = (tag, attrs = {}, ...kids) => {
   for (const k of kids.flat()) if (k != null) e.append(k);
   return e;
 };
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const makeAbortError = () => Object.assign(new Error('Aborted'), { name: 'AbortError' });
+const wait = (ms, signal) => new Promise((resolve, reject) => {
+  if (signal?.aborted) return reject(makeAbortError());
+  const onAbort = () => { clearTimeout(id); reject(makeAbortError()); };
+  const id = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, ms);
+  signal?.addEventListener('abort', onAbort, { once: true });
+});
 
 // 不带课本的离线版：部署时已经在网站上按科目做好了压缩包（tools/build_offline.mjs）。有的话就让浏览器直接下载它——
 // 下载栏里有进度、失败了可以在下载栏里点重试、迅雷之类的下载软件也接得住；不用先把 HTML 拿进网页再打包。
@@ -32,22 +38,27 @@ async function serverZip(subject) {
 const downloadServerZip = (subject) => { const a = el('a', { href: offlinePath(subject, 'zip'), download: offlineZipName(subject) }); document.body.append(a); a.click(); a.remove(); };
 
 // 在网页里打包时，先下载各科 HTML。网断了自动再试两次。
-async function fetchOfflineHtml(subject, onProgress) {
+async function fetchOfflineHtml(subject, onProgress, signal) {
   for (let attempt = 1; ; attempt++) {
+    if (signal?.aborted) throw makeAbortError();
     try {
-      const r = await fetch(offlinePath(subject, 'html'));
+      const r = await fetch(offlinePath(subject, 'html'), { signal });
       if (!r.ok || !(r.headers.get('content-type') || '').includes('html')) throw Object.assign(new Error('网站上没有离线版'), { final: true });
       let bytes;
       if (r.body?.getReader) {
         const reader = r.body.getReader(), parts = []; let got = 0;
-        for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; onProgress(got); }
+        for (;;) {
+          if (signal?.aborted) { await reader.cancel().catch(() => {}); throw makeAbortError(); }
+          const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; onProgress(got);
+        }
         bytes = new Uint8Array(got); let o = 0; for (const p of parts) { bytes.set(p, o); o += p.length; }
       } else bytes = new Uint8Array(await r.arrayBuffer());
       if (bytes.length < 1e6) throw new Error('离线版没下载完整');
       return bytes;
     } catch (e) {
+      if (signal?.aborted || e?.name === 'AbortError') throw e;
       if (e.final || attempt >= 3) throw e;
-      await wait(1500 * attempt);
+      await wait(1500 * attempt, signal);
     }
   }
 }
@@ -71,11 +82,13 @@ export function offlineButton({ link = false, signal } = {}) {          // link�
     tip.style.bottom = `${innerHeight - r.top + 12}px`;
     tip.style.setProperty('--offline-arrow', `${Math.max(16, Math.min(center - left, width - 16))}px`);
   };
-  const hide = () => { tip.hidden = true; };
+  let dlCtrl = null;
+  const cancelDownload = () => { dlCtrl?.abort(); dlCtrl = null; };
+  const hide = () => { cancelDownload(); tip.hidden = true; };
   const acts = (...bs) => el('div', { className: 'imp-acts' }, bs.filter(Boolean).map(([t, fn, ghost]) => el('button', { className: 'imp-btn' + (ghost ? ' ghost' : ''), textContent: t, onclick: fn })));
   const show = (...kids) => { tip.replaceChildren(...kids.filter(Boolean)); tip.hidden = false; place(); return wait(30); };          // 等提示画出来再干重活
   addEventListener('resize', () => { if (!tip.hidden) place(); }, { signal });
-  signal?.addEventListener('abort', () => tip.remove(), { once: true });
+  signal?.addEventListener('abort', () => { cancelDownload(); tip.remove(); }, { once: true });
 
   btn.onclick = async () => {
     if (!tip.hidden) return hide();
@@ -159,10 +172,13 @@ export function offlineButton({ link = false, signal } = {}) {          // link�
       return started(T('双击里面的“活页课本.html”。'), plainNote,
         el('p', { className: 'imp-how', textContent: '下载进度在浏览器的下载栏里。' }));
     }
+    cancelDownload();
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    dlCtrl = ctrl;
     const msg = el('p', { textContent: '正在下载离线版……' });
     msg.setAttribute('role', 'status');
     await show(msg);
-    const isCurrent = () => !tip.hidden && tip.contains(msg);
+    const isCurrent = () => !tip.hidden && tip.contains(msg) && !ctrl?.signal.aborted;
     let step = 'html';
     let currentSubject = single;
     try {
@@ -174,7 +190,7 @@ export function offlineButton({ link = false, signal } = {}) {          // link�
           msg.textContent = `${T('正在下载')}${T(subject.label)}${T('离线版')}（${i + 1}/${subjects.length}）…… ${Math.min(subject.htmlMB, Math.floor(got / 1e6))} / ${subject.htmlMB} MB`;
         };
         progress(0);
-        const html = await fetchOfflineHtml(subject, progress);
+        const html = await fetchOfflineHtml(subject, progress, ctrl?.signal);
         files.push({ name: `${folder}/${offlineHtmlName(subject)}`, data: html });
       }
       files.push({ name: `${folder}/打开说明.txt`, data: new TextEncoder().encode(offlinePackReadme(subjects)) });
@@ -183,18 +199,20 @@ export function offlineButton({ link = false, signal } = {}) {          // link�
       const skipped = [];
       for (const [i, [id, rec]] of pdfs.entries()) {
         msg.textContent = `${T('正在打包课本')}（${i + 1}/${pdfs.length}）……`;
-        await wait(30);
+        await wait(30, ctrl?.signal);
         try { files.push({ name: `${folder}/books/${id}.js`, data: await pdfScript(id, rec) }); }
         catch (e) { skipped.push(T(bookName(id, getBook(id).title))); rememberRuntimeError(e, `离线版打包课本 ${id}`); }
       }
       // 3. 打成压缩包，交给浏览器下载
       step = 'zip';
       msg.textContent = T('正在生成压缩包……');
-      await wait(30);
+      await wait(30, ctrl?.signal);
+      if (ctrl?.signal.aborted || !isCurrent()) return;
       save(zip(files), offlineZipName(...subjects));
       if (isCurrent()) started(subjects.length === 1 ? `${T('双击')}${`“${offlineHtmlName(single)}”。`}` : T('双击相应科目的 HTML 文件。'), plainNote,
         skipped.length ? el('p', { className: 'imp-how', rawText: `${T('这台电脑上的')}${skipped.join(T('、'))}${T('文件读不出来，没能放进离线版。打开后，可以在书里重新导入。')}` }) : null);
     } catch (e) {
+      if (ctrl?.signal.aborted || e?.name === 'AbortError') return;
       rememberRuntimeError(e, `离线版下载 ${step}${step === 'html' ? ` ${currentSubject.slug}` : ''}`);
       if (!isCurrent()) return;
       const why = step === 'html' ? (e.final ? `${T('网站上暂时没有')}${T(currentSubject.label)}${T('离线版')}` : `${T('下载')}${T(currentSubject.label)}${T('离线版时网络断了')}`) : T('打包时出错了');
@@ -207,6 +225,8 @@ export function offlineButton({ link = false, signal } = {}) {          // link�
       show(el('p', { rawText: `${T('没下载成功，')}${why}${T('。')}` }),
         pdfs.length ? el('p', { className: 'imp-how', textContent: '可以先只下载离线版（不带课本），打开以后在书里重新导入课本 PDF。' }) : null,
         acts(['再试一次', () => download(subjects, pdfs, zipBytes, withoutPdfs)], pdfs.length ? ['只下载离线版', plain] : null, ['关闭', hide, true]));
+    } finally {
+      if (dlCtrl === ctrl) dlCtrl = null;
     }
   };
   return btn;

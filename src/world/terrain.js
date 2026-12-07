@@ -39,7 +39,7 @@ export function loadTerrain(def) {
     const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
     const p = g.getImageData(0, 0, c.width, c.height).data, n = c.width, E = new Float32Array(n * n);
     for (let i = 0; i < n * n; i++) E[i] = p[i * 4] * 256 + p[i * 4 + 1] - 32768;
-    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.userData.shared = true;
     def.E = E; def.n = n; def.tex = tex;
     return def;
   }).catch((e) => { def.ready = null; throw e; }));

@@ -181,7 +181,7 @@ function smokeTex() {
       const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,0.32)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
       c.fillStyle = gr; c.fillRect(0, 0, W, H);
     }
-  });
+  }, { shared: true });
   return _smokeTex;
 }
 /** 白烟（五氧化二磷、蜡烛熄灭后的烟……）。update(dt, { rate, origin, spread, up, size }) */

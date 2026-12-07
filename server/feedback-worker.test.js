@@ -122,3 +122,55 @@ test('normalizes mismatched extension to verified MIME type, rejects null body w
     assert.equal(res.status, 502);
   } finally { globalThis.fetch = original; }
 });
+
+test('caches Feishu tenant_access_token across repeated submissions', async () => {
+  const original = globalThis.fetch;
+  const cacheEnv = { FEISHU_APP_ID: 'cache-test-app', FEISHU_APP_SECRET: 'cache-test-secret' };
+  let authCalls = 0;
+  const authHeaders = [];
+  globalThis.fetch = async (url, init) => {
+    if (url.includes('/auth/')) {
+      authCalls++;
+      return Response.json({ code: 0, tenant_access_token: 'cached-tok-1', expire: 7200 });
+    }
+    authHeaders.push(init.headers.Authorization);
+    return Response.json({ code: 0, data: { record: { record_id: 'rec-cached' } } });
+  };
+  try {
+    const res1 = await worker.fetch(make('https://test.example', 'first'), cacheEnv);
+    const res2 = await worker.fetch(make('https://test.example', 'second'), cacheEnv);
+    assert.equal(res1.status, 200);
+    assert.equal(res2.status, 200);
+    assert.equal(authCalls, 1);
+    assert.deepEqual(authHeaders, ['Bearer cached-tok-1', 'Bearer cached-tok-1']);
+  } finally { globalThis.fetch = original; }
+});
+
+test('refreshes cached tenant_access_token and retries once on expired token error', async () => {
+  const original = globalThis.fetch;
+  const retryEnv = { FEISHU_APP_ID: 'retry-test-app', FEISHU_APP_SECRET: 'retry-test-secret' };
+  let authCalls = 0;
+  let recordCalls = 0;
+  const seenTokens = [];
+  globalThis.fetch = async (url, init) => {
+    if (url.includes('/auth/')) {
+      authCalls++;
+      return Response.json({ code: 0, tenant_access_token: `tok-${authCalls}`, expire: 7200 });
+    }
+    recordCalls++;
+    seenTokens.push(init.headers.Authorization);
+    if (init.headers.Authorization === 'Bearer tok-1' && recordCalls === 2) {
+      return Response.json({ code: 99991663, msg: 'token expired' }, { status: 401 });
+    }
+    return Response.json({ code: 0, data: { record: { record_id: 'rec-ok' } } });
+  };
+  try {
+    const res1 = await worker.fetch(make('https://test.example', 'prime'), retryEnv);
+    assert.equal(res1.status, 200);
+    const res2 = await worker.fetch(make('https://test.example', 'retry'), retryEnv);
+    assert.equal(res2.status, 200);
+    assert.equal(authCalls, 2);
+    assert.equal(recordCalls, 3);
+    assert.deepEqual(seenTokens, ['Bearer tok-1', 'Bearer tok-1', 'Bearer tok-2']);
+  } finally { globalThis.fetch = original; }
+});

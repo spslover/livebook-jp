@@ -24,6 +24,7 @@ const QUIET = 'lb-imp-quiet';          // 点过“不用了”：不再自动�
 
 export function mountImport({ content, manifest, source }) {
   const actions = document.querySelector('#hud-top .hud-actions');
+  const hudTop = actions?.closest?.('#hud-top');
   if (!actions || document.getElementById('btn-import')) return;
   const imported = source.kind === 'pdf', bundled = !!source.bundled, ed = EDITIONS[content.id];          // bundled：离线版，课本带在离线包里
   const pages = ed?.pages ?? manifest.pageCount;
@@ -46,9 +47,9 @@ export function mountImport({ content, manifest, source }) {
     tip.style.right = `${Math.max(12, innerWidth - r.right)}px`;
   };
   addEventListener('resize', () => { if (!tip.hidden) place(); });
-  const hide = () => { tip.hidden = true; tip.classList.remove('blink'); };
+  const hide = () => { tip.hidden = true; tip.classList.remove('blink'); hudTop?.classList.remove('has-imp-tip'); };
   const acts = (...bs) => el('div', { className: 'imp-acts' }, bs.map(([t, fn, ghost]) => el('button', { className: 'imp-btn' + (ghost ? ' ghost' : ''), textContent: t, onclick: fn })));
-  const show = (blink, ...kids) => { tip.replaceChildren(...kids.filter(Boolean)); place(); tip.hidden = false; tip.classList.toggle('blink', !!blink); };          // 空的不要放进去（不然会显示成“null”）
+  const show = (blink, ...kids) => { tip.replaceChildren(...kids.filter(Boolean)); place(); tip.hidden = false; tip.classList.toggle('blink', !!blink); hudTop?.classList.add('has-imp-tip'); };          // 空的不要放进去（不然会显示成“null”）
   const offer = (blink) => show(blink,
     el('b', { textContent: '想看原书页？' }),
     el('p', { rawText: `${T('自行导入这一版教材的 PDF 就行：')}${short}。${T('只在本机使用。')}` }),

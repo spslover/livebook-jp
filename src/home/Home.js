@@ -26,13 +26,9 @@ import { tag, updateTags } from '../ui/tags.js';
 import { progress, bookmark } from './progress.js';
 import { paint, inked, hull, glassEdge } from '../live/ink.js';
 import { glass2, water2 } from '../lessons/kit/chemfx.js';
-import { earthCircle, preloadWorld, WORLD_SETTLE } from '../world/GeoWorld.js';
-import { earthMaps } from '../live/WorldEarth.js';
-import { subsolar } from '../live/WorldEarth.js';
+import { earthCircle, preloadWorld, WORLD_SETTLE, earthMaps, subsolar } from '../world/geoShared.js';
 import { ll2v } from '../lessons/kit/plates.js';
 import { ANCHORS } from '../lessons/kit/atlas.js';
-import reliefUrl from '../lessons/data/earth_relief.jpg';
-import nightUrl from '../lessons/data/earth_night.jpg';
 
 const BOOK_H = 0.6;                // 桌上的书高；书里那本书高 2（Book.js），拿到书桌中间时放大过去
 const LEAF_T = 0.0017;             // 书里每张纸的厚度（同 Book.js）：按页数有厚有薄
@@ -195,7 +191,7 @@ export async function bootHome(stage, { enterBook = null, enterWorld = null } = 
     h('header', { class: 'home-top' },
       h('div', { class: 'home-brand' }, h('b', {}, '活页课本'), h('span', {}, '纸上得来，不再浅')),
       h('div', { class: 'home-find' }, searchBox(books, manifests),          // 找内容的放一起：搜索框，下面是活页总览
-        h('button', { class: 'home-link home-overview', onclick: () => openOverview(books, manifests, subjects, pagesOk) }, '⊞ 活页总览'))),
+        h('button', { class: 'home-link home-overview', onclick: () => openOverview(books, manifests, subjects, pagesOk, ac.signal) }, '⊞ 活页总览'))),
     h('section', { class: 'home-notes' },
       last ? h('a', { class: 'note-card', href: bookHref(last.book) + (last.lesson ? `#live=${last.lesson}` : `#p=${last.page || 0}`) }, h('small', {}, '继续上次'), h('b', {}, last.title), h('span', {}, last.where)) : null,
       next ? h('a', { class: 'note-card next', href: next.href }, h('small', {}, last ? '接着学' : '从这里开始'), h('b', {}, next.title), h('span', {}, next.where)) : null),
@@ -873,7 +869,7 @@ function searchBox(books, manifests) {
 }
 
 /** 活页总览：按科目、按书、按章节排的活页卡片，缩略图截取课本上的原图 */
-function openOverview(books, manifests, subjects, pagesOk) {
+function openOverview(books, manifests, subjects, pagesOk, signal) {
   const body = h('div', { class: 'ov-body' });
   const tabs = h('div', { class: 'ov-tabs' });
   const show = (bid) => {
@@ -890,12 +886,15 @@ function openOverview(books, manifests, subjects, pagesOk) {
       body.append(h('div', { class: 'ov-grid' }, spots.map((s) => {
         const L = c.lessons[s.lesson], [x0, y0, x1, y1] = s.bbox, PW = man.pageSize[0], PH = man.pageSize[1];
         const thumb = h('div', { class: pagesOk[bid] ? 'ov-thumb' : 'ov-thumb nopage' }, pagesOk[bid] ? null : L.fig);
-        if (pagesOk[bid]) Object.assign(thumb.style, {
-          backgroundImage: `url(${c.base}hi/${String(s.page).padStart(3, '0')}.jpg)`,
-          backgroundSize: `${(PW / (x1 - x0)) * 100}% auto`,
-          backgroundPosition: `${(x0 / (PW - (x1 - x0))) * 100}% ${(y0 / (PH - (y1 - y0))) * 100}%`,
-          aspectRatio: `${x1 - x0} / ${y1 - y0}`,
-        });
+        if (pagesOk[bid]) {
+          const dw = PW - (x1 - x0), dh = PH - (y1 - y0);
+          Object.assign(thumb.style, {
+            backgroundImage: `url(${c.base}hi/${String(s.page).padStart(3, '0')}.jpg)`,
+            backgroundSize: `${(PW / (x1 - x0)) * 100}% auto`,
+            backgroundPosition: `${dw > 1e-6 ? (x0 / dw) * 100 : 0}% ${dh > 1e-6 ? (y0 / dh) * 100 : 0}%`,
+            aspectRatio: `${x1 - x0} / ${y1 - y0}`,
+          });
+        }
         return h('a', { class: 'ov-card', href: `${bookHref(bid)}#live=${s.lesson}` }, thumb,
           h('b', {}, L.title), h('span', {}, `${L.fig} · 第 ${s.page - man.pageOffset} 页`), stamps.has(s.lesson) ? h('i', { class: 'ov-done' }, '已做') : null);
       })));
@@ -907,13 +906,14 @@ function openOverview(books, manifests, subjects, pagesOk) {
     for (const b of s.books) tabs.append(h('button', { 'data-id': b.id, style: `--c:${s.color}`, onclick: () => show(b.id) }, b.vol));
   }
   let sheet;
-  const dismiss = () => { sheet?.remove(); removeEventListener('keydown', close); };
+  const dismiss = () => { sheet?.remove(); removeEventListener('keydown', close); signal?.removeEventListener('abort', dismiss); };
   const close = (e) => { if (e.key === 'Escape') dismiss(); };
   sheet = h('div', { id: 'overview' },
     h('div', { class: 'ov-paper' },
       h('div', { class: 'ov-head' }, h('h2', {}, '活页总览'), tabs, h('button', { class: 'ov-close', onclick: dismiss }, '合上 ×')),
       body));
   addEventListener('keydown', close);
+  signal?.addEventListener('abort', dismiss, { once: true });
   document.body.append(sheet);
   if (subjects[0]?.books?.[0]) show(subjects[0].books[0].id);
 }

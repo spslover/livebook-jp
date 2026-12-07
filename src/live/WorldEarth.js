@@ -4,21 +4,28 @@
 // 整个地球的事可以叠一层：现在这一刻的昼夜、板块边界、气压带。
 // 地球自己的大小是 1（半径），摆在哪、多大由 World 每帧给（root 的位置和缩放）。
 import * as THREE from 'three';
-import reliefUrl from '../lessons/data/earth_relief.jpg';
-import nightUrl from '../lessons/data/earth_night.jpg';
+import { subsolar, earthMaps } from '../world/geoShared.js';
+export { subsolar, earthMaps };
 import { ll2v } from '../lessons/kit/plates.js';
 import { airLabel } from '../lessons/kit/labels.js';
 import { canvasTex } from '../lessons/kit/props.js';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
+import { rememberRuntimeError } from '../ui/runtimeErrors.js';
 
 const D2R = Math.PI / 180;
 const V = (lat, lon, r = 1) => new THREE.Vector3(...ll2v(lat, lon)).multiplyScalar(r);
 
+const _cloudCache = new WeakMap();
 /** 云：在显卡上算一次，烤成一张经纬网贴图（2048×1024）。噪声按球面上的三维位置取，所以经线 180° 和两极没有接缝；
  *  噪声自己扭一扭（domain warp）出涡旋，东西向拉长（大气多沿纬线流）；按纬度调疏密：赤道辐合带一团团对流云、中纬度一条条锋面云带多，副热带少 */
-function bakeClouds(renderer) {
+function bakeClouds(renderer, force = false) {
+  if (!force && _cloudCache.has(renderer)) return _cloudCache.get(renderer).texture;
+  if (force && _cloudCache.has(renderer)) {
+    _cloudCache.get(renderer).dispose();
+    _cloudCache.delete(renderer);
+  }
   const rt = new THREE.WebGLRenderTarget(2048, 1024, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
   const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const m = new THREE.ShaderMaterial({
@@ -45,24 +52,20 @@ function bakeClouds(renderer) {
         gl_FragColor = vec4(c, c, c, 1.0);
       }`,
   });
-  scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m));
-  const prev = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(prev);
-  m.dispose();
+  const geo = new THREE.PlaneGeometry(2, 2);
+  scene.add(new THREE.Mesh(geo, m));
+  const prev = renderer.getRenderTarget();
+  try {
+    renderer.setRenderTarget(rt);
+    renderer.render(scene, cam);
+  } finally {
+    renderer.setRenderTarget(prev);
+    geo.dispose();
+    m.dispose();
+  }
+  rt.texture.userData.shared = true;
+  _cloudCache.set(renderer, rt);
   return rt.texture;
-}
-
-/** 现在这一刻太阳直射在哪（纬度、经度，度）：天文年历的简化公式，误差在 1° 以内，够画晨昏线 */
-export function subsolar(date = new Date()) {
-  const d = date.getTime() / 86400000 - 10957.5;          // 距 J2000.0（2000-01-01 12:00 UTC）的天数
-  const g = (357.529 + 0.98560028 * d) * D2R, q = 280.459 + 0.98564736 * d;
-  const lam = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * D2R, eps = (23.439 - 0.00000036 * d) * D2R;
-  const dec = Math.asin(Math.sin(eps) * Math.sin(lam));
-  const ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam));
-  const eqt = ((q * D2R - ra + Math.PI * 3) % (Math.PI * 2)) - Math.PI;          // 均时差（弧度）
-  const utc = (date.getTime() / 3600000) % 24;
-  let lon = -15 * (utc - 12) - eqt / D2R;
-  lon = ((lon + 540) % 360) - 180;
-  return { lat: dec / D2R, lon };
 }
 
 /** 夜空里的大气光：贴着地球边缘最亮，往外慢慢散掉（叠加混合，像真的在发光）。R 是光晕球的半径（地球是 1） */
@@ -78,21 +81,11 @@ function glowShell(R, nowU) {
   });
 }
 
-const SHARED = { day: null, night: null, gloss: undefined, wait: [] };
-/** 地球的白天、夜里贴图：一页里只下一次、只传一次显卡（首页桌上的地球仪、地理世界的地球、书里角上的地球共用）；不要 dispose（userData.shared） */
-export function earthMaps() {
-  if (!SHARED.day) {
-    const L = new THREE.TextureLoader();
-    SHARED.day = L.load(reliefUrl, () => { for (const f of SHARED.wait.splice(0)) f(); });
-    SHARED.night = L.load(nightUrl);
-    for (const t of [SHARED.day, SHARED.night]) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData.shared = true; }
-  }
-  return SHARED;
-}
 /** 海面反光图：第一次要的时候才算（首页桌上的地球仪不用它）；白天图还没下好就返回 null */
 function glossMap() {
-  if (SHARED.gloss === undefined && SHARED.day?.image) SHARED.gloss = oceanGloss(SHARED.day.image);
-  return SHARED.gloss ?? null;
+  const shared = earthMaps();
+  if (shared.gloss === undefined && shared.day?.image) shared.gloss = oceanGloss(shared.day.image);
+  return shared.gloss ?? null;
 }
 /** 海面反光：从晕渲图里认出海（蓝多于红、绿），海面光滑、陆地粗糙 */
 function oceanGloss(img) {
@@ -106,6 +99,7 @@ function oceanGloss(img) {
   } catch { return null; }          // 读不到像素（离线版的跨域）：整颗球一样粗糙
 }
 
+let _glowTex = null;
 export class WorldEarth {
   constructor(stage, { clouds = true, night = false, now = false } = {}) {
     this.night = night;          // 地理世界（夜空里）：大气光更亮一点
@@ -171,6 +165,10 @@ export class WorldEarth {
         #include <opaque_fragment>`);
       };
       this.cloud = new THREE.Mesh(new THREE.SphereGeometry(1.012, 128, 96), this.cloudM); this.cloud.raycast = () => {}; this.spin.add(this.cloud);
+      stage.onContextRestored?.add(() => {
+        this.cloudM.alphaMap = bakeClouds(stage.renderer, true);
+        this.cloudM.needsUpdate = true;
+      });
     }
 
     // 书页上的影子：一块柔和的圆影，跟着地球离书页的高度变淡
@@ -180,6 +178,7 @@ export class WorldEarth {
     stage.scene.add(this.shadow);
 
     this.pins = []; this.layer = null; this.layers = new Set(); this.layerK = { sun: 0, plates: 0, belts: 0 }; this.hot = null; this.active = null; this.target = null; this.fade = 1;
+    this._tmpC = new THREE.Vector3(); this._tmpP = new THREE.Vector3(); this._tmpW = new THREE.Vector3(); this._tmpQ = new THREE.Quaternion();
     this._layers();
     this.setTime();
   }
@@ -194,25 +193,33 @@ export class WorldEarth {
     this.sunM = shell(1.003, 'uniform float k; uniform vec3 s; varying vec3 vP; void main(){ float d = dot(normalize(vP), s); float night = 1.0 - smoothstep(-0.05, 0.05, d); float line = 1.0 - smoothstep(0.0, 0.035, abs(d)); gl_FragColor = vec4(mix(vec3(0.02,0.04,0.12), vec3(1.0,0.82,0.5), line * (1.0 - night * 0.5)), k * max(night * 0.66, line * 0.8)); }', { s: { value: this.sunDir.clone() } });
     // 气压带：赤道低压、30° 副热带高压、60° 副极地低压、极地高压（和气压带那张活页一样：红高蓝低）
     this.beltM = shell(1.004, 'uniform float k; varying vec3 vP; void main(){ float lat = asin(clamp(normalize(vP).y, -1.0, 1.0)); float p = cos(lat * 6.0); float band = smoothstep(0.55, 0.92, abs(p)); vec3 c = p > 0.0 ? vec3(0.34,0.52,0.86) : vec3(0.90,0.48,0.38); gl_FragColor = vec4(c, k * band * 0.55); }');
-    this.plateG = new THREE.Group(); this.spin.add(this.plateG); this._platesLoaded = false;
+    this.plateG = new THREE.Group(); this.spin.add(this.plateG); this._platesLoaded = false; this._platesPromise = null;
   }
 
-  async _loadPlates() {
-    if (this._platesLoaded) return; this._platesLoaded = true;
-    const LINES = (await import('../lessons/data/plates.js')).default, COL = { grow: 0xd8342c, die: 0x23a04e, slide: 0x8a8e96 };          // 和板块那张活页一样：红是生长边界、绿是消亡边界、灰是转换边界
-    for (const k of Object.keys(COL)) {
-      const P = [];
-      for (const l of LINES) { if (l.k !== k) continue; for (let i = 0; i < l.pts.length - 1; i++) { const a = l.pts[i], b = l.pts[i + 1]; P.push(...ll2v(a[1], a[0]).map((v) => v * 1.006), ...ll2v(b[1], b[0]).map((v) => v * 1.006)); } }
-      const g = new LineSegmentsGeometry(); g.setPositions(P);
-      const ln = new LineSegments2(g, new LineMaterial({ color: COL[k], linewidth: k === 'slide' ? 1.4 : 2.4, worldUnits: false, transparent: true, opacity: 0, depthWrite: false })); ln.raycast = () => {}; ln.visible = false; this.plateG.add(ln);
-    }
+  _loadPlates() {
+    if (this._platesLoaded) return Promise.resolve();
+    if (this._platesPromise) return this._platesPromise;
+    this._platesPromise = import('../lessons/data/plates.js').then(({ default: LINES }) => {
+      const COL = { grow: 0xd8342c, die: 0x23a04e, slide: 0x8a8e96 };          // 和板块那张活页一样：红是生长边界、绿是消亡边界、灰是转换边界
+      for (const k of Object.keys(COL)) {
+        const P = [];
+        for (const l of LINES) { if (l.k !== k) continue; for (let i = 0; i < l.pts.length - 1; i++) { const a = l.pts[i], b = l.pts[i + 1]; P.push(...ll2v(a[1], a[0]).map((v) => v * 1.006), ...ll2v(b[1], b[0]).map((v) => v * 1.006)); } }
+        const g = new LineSegmentsGeometry(); g.setPositions(P);
+        const ln = new LineSegments2(g, new LineMaterial({ color: COL[k], linewidth: k === 'slide' ? 1.4 : 2.4, worldUnits: false, transparent: true, opacity: 0, depthWrite: false })); ln.raycast = () => {}; ln.visible = false; this.plateG.add(ln);
+      }
+      this._platesLoaded = true;
+    }).catch((err) => {
+      this._platesPromise = null;
+      rememberRuntimeError(err, 'plates');
+    });
+    return this._platesPromise;
   }
 
   /** 插旗：items 是这本书的活页（带 anchor、章的颜色） */
   setPins(items) {
     for (const p of this.pins) { this.spin.remove(p.g); p.label.parent?.remove(p.label); }
     this.pins = [];
-    const glowTex = this._glowTex ||= canvasTex(64, 64, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.4, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); });
+    const glowTex = this._glowTex = (_glowTex ||= canvasTex(64, 64, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.4, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); }, { shared: true }));
     const stalkM = new THREE.MeshStandardMaterial({ color: 0x2f343c, roughness: 0.6 });
     for (const it of items) {
       for (const pn of it.anchor.pins || []) {
@@ -261,7 +268,12 @@ export class WorldEarth {
   /** 旗在世界里的位置 */
   pinWorld(pn, out = new THREE.Vector3()) { this.root.updateMatrixWorld(true); return out.copy(V(pn.lat, pn.lon, 1.07)).applyMatrix4(this.spin.matrixWorld); }
   /** 一点在地球上，朝不朝着镜头（1 正对，0 在边上，负数在背面） */
-  facing(n, camera) { const c = new THREE.Vector3(); camera.getWorldPosition(c); const p = new THREE.Vector3(); this.root.getWorldPosition(p); const w = n.clone().applyQuaternion(this.spin.getWorldQuaternion(new THREE.Quaternion())); return w.dot(c.sub(p).normalize()); }
+  facing(n, camera) {
+    camera.getWorldPosition(this._tmpC);
+    this.root.getWorldPosition(this._tmpP);
+    this._tmpW.copy(n).applyQuaternion(this.spin.getWorldQuaternion(this._tmpQ));
+    return this._tmpW.dot(this._tmpC.sub(this._tmpP).normalize());
+  }
 
   /** 点到哪面旗：只算看得见的旗（朝着镜头、没被地球挡住）。背面的旗视觉上收起了，也不能隔着地球点到 */
   hitPin(rc) {
@@ -282,7 +294,7 @@ export class WorldEarth {
 
   update(dt, { camera, bookTop = 0, shadowK = 1 }) {
     camera.updateMatrixWorld();
-    this.nowU.sunView.value.copy(this.sunLocal).applyQuaternion(this.spin.getWorldQuaternion(new THREE.Quaternion())).transformDirection(camera.matrixWorldInverse); this.nowU.nowK.value = this.nowK;          // 太阳方向换到镜头的坐标里（着色器里的法线是镜头坐标）
+    this.nowU.sunView.value.copy(this.sunLocal).applyQuaternion(this.spin.getWorldQuaternion(this._tmpQ)).transformDirection(camera.matrixWorldInverse); this.nowU.nowK.value = this.nowK;          // 太阳方向换到镜头的坐标里（着色器里的法线是镜头坐标）
     if (this.cloud) { this.cloud.rotation.y += dt * 0.006; this.cloudK += ((this.layer ? 0.15 : this.cloudWant) - this.cloudK) * Math.min(1, dt * 3); this.cloudM.opacity = 0.55 * this.cloudK * this.fade; this.cloud.visible = this.cloudM.opacity > 0.01; }
     const k = Math.min(1, dt * 5);
     this.fade += ((this.fadeTo ?? 1) - this.fade) * Math.min(1, dt * 3.5);
@@ -309,7 +321,7 @@ export class WorldEarth {
       if (p.line) { p.line.material.opacity = p.hot * 0.95 * this.fade; p.line.visible = p.line.material.opacity > 0.01; }
     }
     // 影子：地球离书页越高、越小，影子越淡
-    const wp = new THREE.Vector3(); this.root.getWorldPosition(wp);
+    const wp = this._tmpP; this.root.getWorldPosition(wp);
     const r = this.root.scale.x, gap = wp.y - r - bookTop;
     this.shadow.position.set(wp.x, bookTop + 0.003, wp.z);
     this.shadow.scale.set(r * 2.4, r * 1.9, 1);

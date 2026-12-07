@@ -150,8 +150,14 @@ export function openFeedback(context = {}) {
       let total=0;
       for(const image of images){const blob=await (await fetch(image.src)).blob();total+=blob.size;data.append('images',blob,image.name+(image.name.includes('.')?'':(MIME_EXT[blob.type]||'.jpg')));}
       if(total>20*1024*1024)throw new Error(T('图片总大小请控制在 20 MB 内。'));
-      const signal = typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(45000) : undefined;
-      const response=await fetch('/api/feedback',{method:'POST',body:data,signal});
+      const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      const timeoutId = ctrl ? setTimeout(() => ctrl.abort(), 45000) : 0;
+      let response;
+      try {
+        response = await fetch('/api/feedback', { method: 'POST', body: data, signal: ctrl?.signal });
+      } finally {
+        clearTimeout(timeoutId);
+      }
       const result=await response.json().catch(()=>({}));
       if(!response.ok || !result.ok)throw new Error(result.error ? T(result.error) : T('提交失败，内容已保留，请稍后重试。'));
       sent=true;drafts.delete(key);
@@ -170,7 +176,9 @@ export function openFeedback(context = {}) {
       dialog.scrollTop=0;
       dialog.querySelector('h2').focus({preventScroll:true});
     } catch(error) {
-      status.textContent=error.message || T('网络连接失败，内容已保留，请重试。');
+      status.textContent = error?.name === 'AbortError'
+        ? T('网络连接失败，内容已保留，请重试。')
+        : (error.message || T('网络连接失败，内容已保留，请重试。'));
       controls.forEach(el=>el.disabled=false);submit.replaceChildren(T('提交反馈'),svg(arrow));
     } finally {sending=false;}
 

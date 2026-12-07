@@ -177,6 +177,8 @@ if [[ $mode != preview ]]; then
   step 工作区检查 clean
   step 同步主线 sync_main
   step 计算改动课 plan_lessons
+  step 单元测试 npm test
+  step 多语言词典检查 npm run check:i18n
 fi
 step 源封面检查 covers public
 offline_list > "$tmp/subjects"

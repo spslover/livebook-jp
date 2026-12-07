@@ -6,7 +6,41 @@ const MIME_EXT = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.we
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_LIMIT = 5;
 const ipHits = new Map();
+const TOKEN_SKEW_MS = 5 * 60 * 1000;
+const DEFAULT_TOKEN_TTL_S = 3600;
+const TOKEN_ERROR_CODES = new Set([99991661, 99991663, 99991668]);
+const tokenCache = new Map();
+const tokenInflight = new Map();
 const json = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
+
+function getTenantToken(api, env, forceRefresh = false) {
+  const cacheKey = `${env.FEISHU_APP_ID}\0${env.FEISHU_APP_SECRET}`;
+  if (!forceRefresh) {
+    const hit = tokenCache.get(cacheKey);
+    if (hit && hit.expiresAt > Date.now()) return Promise.resolve(hit.value);
+  } else {
+    tokenCache.delete(cacheKey);
+  }
+  let pending = tokenInflight.get(cacheKey);
+  if (!pending) {
+    pending = api('auth/v3/tenant_access_token/internal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ app_id: env.FEISHU_APP_ID, app_secret: env.FEISHU_APP_SECRET }),
+    }).then((data) => {
+      const tok = data.tenant_access_token;
+      if (!tok) throw new Error('upstream:missing-token');
+      const expireSec = Number(data.expire);
+      const ttlMs = Math.max(0, (Number.isFinite(expireSec) && expireSec > 0 ? expireSec : DEFAULT_TOKEN_TTL_S) * 1000 - TOKEN_SKEW_MS);
+      if (ttlMs > 0) tokenCache.set(cacheKey, { value: tok, expiresAt: Date.now() + ttlMs });
+      return tok;
+    }).finally(() => {
+      tokenInflight.delete(cacheKey);
+    });
+    tokenInflight.set(cacheKey, pending);
+  }
+  return pending;
+}
 
 function checkRateLimit(ip, now = Date.now()) {
   if (!ip) return true;
@@ -98,20 +132,40 @@ export default {
         const text = await res.text();
         let data;
         try { data = JSON.parse(text); } catch { throw new Error('upstream:non-json:' + res.status); }
-        if (!res.ok || data.code !== 0) throw new Error('upstream:' + data.code);
+        if (!res.ok || data.code !== 0) {
+          const err = new Error('upstream:' + data.code);
+          err.status = res.status;
+          err.code = data.code;
+          throw err;
+        }
         return data;
       }
-      const token = await api('auth/v3/tenant_access_token/internal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app_id: env.FEISHU_APP_ID, app_secret: env.FEISHU_APP_SECRET }) });
-      const headers = { Authorization: 'Bearer ' + token.tenant_access_token }; const attachments = [];
+      async function authedApi(path, buildInit) {
+        let token = await getTenantToken(api, env, false);
+        try {
+          return await api(path, buildInit(token));
+        } catch (err) {
+          if (err?.status !== 401 && !TOKEN_ERROR_CODES.has(err?.code)) throw err;
+          token = await getTenantToken(api, env, true);
+          return await api(path, buildInit(token));
+        }
+      }
+      const attachments = [];
       for (const item of verified) {
-        const upload = new FormData(); upload.set('file_name', item.name); upload.set('parent_type', 'bitable_image'); upload.set('parent_node', baseId); upload.set('size', String(item.size)); upload.set('file', item.file);
-        const result = await api('drive/v1/medias/upload_all', { method: 'POST', headers, body: upload });
+        const result = await authedApi('drive/v1/medias/upload_all', (token) => {
+          const upload = new FormData(); upload.set('file_name', item.name); upload.set('parent_type', 'bitable_image'); upload.set('parent_node', baseId); upload.set('size', String(item.size)); upload.set('file', item.file);
+          return { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: upload };
+        });
         attachments.push({ file_token: result.data.file_token });
       }
       const fields = { '反馈内容': message, '怎么称呼你': name, '联系方式': contact, '反馈来源': source, '页面链接': page };
       if (diagnostics) fields['诊断信息'] = diagnostics;
       if (attachments.length) fields['图片附件'] = attachments;
-      const result = await api(`bitable/v1/apps/${baseId}/tables/${tableId}/records?client_token=${id}`, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) });
+      const result = await authedApi(`bitable/v1/apps/${baseId}/tables/${tableId}/records?client_token=${id}`, (token) => ({
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fields }),
+      }));
       if (!result.data?.record?.record_id) throw new Error('missing record');
       return json({ ok: true });
     } catch (error) {

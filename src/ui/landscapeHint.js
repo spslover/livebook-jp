@@ -50,6 +50,12 @@ export function landscapeHint() {
     } }, '切换横屏'));
   }
   actions.append(h('button', { type: 'button', class: 'p-close turn-dismiss', onclick: () => hint.remove() }, '继续竖屏'));
+  const rawRemove = hint.remove.bind(hint);
+  hint.remove = () => {
+    rawRemove();
+    if (!document.querySelector?.('.turn-hint')) document.body?.classList?.remove('has-turn-hint');
+  };
   document.body.append(hint);
+  document.body?.classList?.add('has-turn-hint');
   return hint;
 }

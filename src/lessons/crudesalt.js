@@ -232,13 +232,15 @@ export default {
     const sayWhen = (cond, cap) => { let did = false, lastK = 1; return (k) => { if (k < lastK) did = false; lastK = k; if (did || !cond()) return; did = true; bar.caption(typeof cap === 'function' ? cap() : cap); }; };
     const after = (cond, sec) => { let t1 = null; return () => { if (!cond()) { t1 = null; return false; } t1 ??= performance.now(); return performance.now() - t1 > sec * 1000; }; };      // cond() 成立以后再过 sec 秒
     // 质检流程用：拿着玻璃棒在 c 处一直来回搅拌（每 40 ms 拖一下），cond() 成立时做 then()，再搅一会儿松手
+    const stirTimers = new Set();
     const qaStir = (c, y, amp, cond, then) => {
       const d = item(rodPick); let i = 0, doneAt = 0;
       const iv = setInterval(() => {
         d.onDrag(new THREE.Vector3(c.x + (i++ % 2 ? amp : -amp), y, 0.02));
         if (!doneAt && cond()) { doneAt = performance.now(); then?.(); }
-        if (doneAt && performance.now() - doneAt > 300) { clearInterval(iv); d.onEnd(true); window.__qaHeld = false; }
+        if (doneAt && performance.now() - doneAt > 300) { clearInterval(iv); stirTimers.delete(iv); d.onEnd(true); window.__qaHeld = false; }
       }, 40);
+      stirTimers.add(iv);
     };
 
     const bar = lessonBar({
@@ -420,7 +422,7 @@ export default {
         ui.status('桌上从左到右：称好的 5.0 g 粗盐和药匙、盛 10 mL 水的烧杯，过滤装置（图 9-18），蒸发装置（图 9-19）。先溶解。');
       },
       update(dt, t) { const k = bar.update(dt); step(Math.min(dt, 1 / 30) * k, t); },
-      dispose() { bar.dispose(); fDrops.dispose(); splash.dispose(); steam.dispose(); },
+      dispose() { for (const iv of stirTimers) clearInterval(iv); stirTimers.clear(); bar.dispose(); fDrops.dispose(); splash.dispose(); steam.dispose(); },
       debug: { get S() { return S; }, A, bar, picks: { spoon: spoonPick, rod: rodPick, bk1: bk1.body, bk2: bk2Pick, lamp: lampPick, dish: dishPick, paper: paperPick },
         // 和学生一样一步步做：边加边搅拌、加到不再溶解就松开药匙；倒完、滤完；倒进蒸发皿；点灯以后一直搅拌，出现较多固体时停止加热；用余热蒸干
         qa: qaFlow(drag, [

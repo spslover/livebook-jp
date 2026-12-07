@@ -19,6 +19,11 @@ export function h(tag, attrs = {}, ...kids) {
     else if (k === 'title' || k === 'aria-label' || k === 'placeholder') el.setAttribute(k, T(v));
     else if (v !== false && v != null) el.setAttribute(k, v === true ? '' : v);
   }
+  if (tag === 'a' && attrs.target === '_blank') {
+    const rel = new Set(String(attrs.rel || '').split(/\s+/).filter(Boolean));
+    rel.add('noopener'); rel.add('noreferrer');
+    el.setAttribute('rel', [...rel].join(' '));
+  }
   for (const c of kids.flat()) if (c != null) el.append(c.nodeType ? c : tNode(c));
   return tag === 'canvas' ? sharp(el) : el;
 }
@@ -74,6 +79,7 @@ export class Panel {
     el.innerHTML = '';
     el.append(...keep);
     el.hidden = false;
+    if (el === this.home) document.body?.classList?.toggle('panel-folded', el.classList.contains('folded'));
     this.def = def;
     this._onFold = onFold;
     this._onStep = onStep;
@@ -209,8 +215,10 @@ export class Panel {
 
   /** 收起：纸卡滑到屏幕左边，只露出一条写着标题的书脊 */
   fold(on) {
-    this.el.classList.toggle('folded', on);
-    this._onFold?.(on);
+    const folded = !!on;
+    this.el.classList.toggle('folded', folded);
+    if (this.el === this.home) document.body?.classList?.toggle('panel-folded', folded);
+    this._onFold?.(folded);
   }
 
   go(i) {
@@ -357,6 +365,8 @@ export class Panel {
     this._unlockT = this._sealT = 0;
     this._save();
     if (this.el !== this.home) return;      // 立板：内容留着，跟着板子一起倒下，最后由 LiveLayer 移除
+    this.el.classList.remove('folded');
+    document.body?.classList?.remove('panel-folded');
     this.el.hidden = true;
     this.el.innerHTML = '';
   }

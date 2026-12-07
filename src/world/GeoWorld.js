@@ -12,60 +12,24 @@ import { h, stamps } from '../ui/Panel.js';
 import { T } from '../i18n/i18n.js';
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { timeCard } from './timeCard.js';
-import moonUrl from '../lessons/data/moon.jpg';
+import { EARTH, RING, WORLD_FOV, PANEL_W, PHONE_SPILL, WORLD_SETTLE, tocFits, isPhone, worldShot, earthCircle, preloadWorld, getMoonTex } from './geoShared.js';
 import { TERRAIN, loadTerrain, globePatch, frameAt, toLocal, elevAt, terrainBlock, bookCamera, blockStartRel } from './terrain.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { setSession, takeSession } from '../ui/storage.js';
 
+export { earthCircle, preloadWorld, WORLD_SETTLE };
+
 const $ = (s) => document.querySelector(s);
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const EARTH = { y: 2.02, r: 1.12 };          // 地球：球心多高、多大（主角：比书圈大得多）
-const RING = { r: 2.05, h: 0.78, tilt: 0.24 };          // 书圈：半径、书多高、往后仰多少（衬在地球下面，不和它抢）
 const BOOK_COLORS = { 'dili-7s': '#4f9d4a', 'dili-8s': '#2b8f86', 'dili-8x': '#8c7a3a', 'dili-bx1': '#3d6fb4', 'dili-bx2': '#c27a2c', 'dili-xb1': '#8a5aa0', 'dili-xb2': '#c0453a' };          // 一本书一个颜色：旗、书脊下的光、侧栏一致
 const SHORT = (full) => full.replace(/^人教版\s*/, '').replace(/^地理\s*/, '').replace('选择性必修', '选必');
 
-const WORLD_FOV = 21, BOOK_FOV = 30;          // 地理世界用长一点的镜头（视角窄）：地球显得大、前排的书不抢；书里是 30°（Stage.js），进书、回来时慢慢换过去
+const BOOK_FOV = 30;          // 地理世界用长一点的镜头（视角窄）：地球显得大、前排的书不抢；书里是 30°（Stage.js），进书、回来时慢慢换过去
 /** 按书里的镜头（30°）算一个距离 */
 const atBookFov = (stage, fn) => { const c = stage.camera, f = c.fov; c.fov = BOOK_FOV; c.updateProjectionMatrix(); const r = fn(); c.fov = f; c.updateProjectionMatrix(); return r; };
 const setFov = (stage, f) => { if (Math.abs(stage.camera.fov - f) > 1e-4) { stage.camera.fov = f; stage.camera.updateProjectionMatrix(); } };
 
-const PANEL_W = 22 + 336 + 24;          // 左边目录页占的宽度（.geo-toc：离边 22、宽 336），再留一点空
-const tocFits = (W) => W - PANEL_W >= 720;          // 窗口太窄（4:3 投影）：目录一开始收起成书脊，地球和读数、透镜才放得开
-const isPhone = (W = innerWidth) => W <= 760;          // 手机：目录打开时叠在画面上（不挪画面），透镜排成底下一行，读数缩到顶上；地球放大，书圈两头可以出画
-
-/** 地理世界的机位：要框进画面的是地球顶（上面留一行提示）、正前方那本书的名字、书圈左右两头。远近一直按“目录开着”算：收起目录只把画面挪到正中，不整体放大 */
-function worldShot(W, H, panelW, spill = 1) {          // spill：书圈左右两头可以超出画面多少（手机竖屏用，地球大一点、好点）
-  const el = THREE.MathUtils.degToRad(15), dir = new THREE.Vector3(0, Math.sin(el), Math.cos(el));
-  const top = new THREE.Vector3(0, EARTH.y + EARTH.r, 0), bottom = new THREE.Vector3(0, -0.3, RING.r + 0.35), sides = [new THREE.Vector3(RING.r + 0.35, 0.4, 0), new THREE.Vector3(-RING.r - 0.35, 0.4, 0)];
-  const cam = new THREE.PerspectiveCamera(WORLD_FOV, W / H, 0.1, 200), wantTop = 1 - 2 * 0.1, wantBot = -1 + 2 * 0.05, usableX = (W - panelW) / W;
-  let ty = 1.3, dist = 14;
-  for (let i = 0; i < 40; i++) {
-    const tg = new THREE.Vector3(0, ty, 0.2);
-    cam.position.copy(tg).addScaledVector(dir, dist); cam.lookAt(tg); cam.updateMatrixWorld();
-    const yT = top.clone().project(cam).y, yB = bottom.clone().project(cam).y, xS = Math.max(...sides.map((p) => Math.abs(p.clone().project(cam).x)));
-    dist *= Math.max((yT - yB) / (wantTop - wantBot), xS / (usableX * 0.94 * spill));
-    ty += ((yT + yB) / 2 - (wantTop + wantBot) / 2) * dist * Math.tan(THREE.MathUtils.degToRad(WORLD_FOV) / 2) * 0.8;
-  }
-  return { target: new THREE.Vector3(0, ty, 0.2), dir, dist, cam };
-}
-
-const PHONE_SPILL = 1.38;          // 手机竖屏：书圈比屏幕宽这么多（两头出画），地球就大这么多
-let MOON = null;
-/** 书桌上点了地理、地球仪开始飞的时候才调（首屏不替地理世界做事）：先把月亮图下好（只是网络，不占主线程） */
-export function preloadWorld() {
-  if (!MOON) { MOON = new THREE.TextureLoader().load(moonUrl); MOON.colorSpace = THREE.SRGBColorSpace; MOON.anisotropy = 4; }
-}
-
-/** 一打开地理世界，地球在屏幕上的哪儿、多大（像素：圆心 cx, cy，半径 r）：首页的地球仪飞到这里，换页面时正好和它叠在一起 */
-export function earthCircle(W = innerWidth, H = innerHeight) {
-  const phone = isPhone(W), { cam } = worldShot(W, H, phone ? 0 : PANEL_W, phone ? PHONE_SPILL : 1), c = new THREE.Vector3(0, EARTH.y, 0).project(cam);
-  const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), e = new THREE.Vector3(0, EARTH.y, 0).addScaledVector(right, EARTH.r).project(cam);
-  const px = (v) => [((v.x + 1) / 2) * W, ((1 - v.y) / 2) * H], [cx, cy] = px(c), [ex, ey] = px(e);
-  return { cx: cx + (tocFits(W) && !phone ? PANEL_W / 2 : 0), cy, r: Math.hypot(ex - cx, ey - cy) };          // 目录页开着：画面整体往右挪半个目录宽
-}
-
-export const WORLD_SETTLE = 14;          // 从书桌飞过来：地球仪飞到这里时还差这么多度，揭开以后地球接着转过去（经度，度）
 export async function bootGeoWorld(stage, { focus = null, settle = 0 } = {}) {
   stage.enableTilt();          // 手机：跟着手机的倾斜轻轻转一点（从书桌过来时已经开了）
   document.body.classList.add('geo-world', 'geo-in-wait');          // 界面先藏着：地球露出来以后，书圈、目录、透镜、读数再一样一样出来（不一下子全冒出来）
@@ -129,26 +93,28 @@ export async function bootGeoWorld(stage, { focus = null, settle = 0 } = {}) {
   const sunGlare = new THREE.Sprite(new THREE.SpriteMaterial({ map: sunTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
   sunGlare.scale.setScalar(SUN_D * 0.26); sunGlare.renderOrder = -1; root.add(sunGlare);
   const leak = h('div', { class: 'geo-leak' }); document.body.append(leak);
-  const moonTex = MOON || new THREE.TextureLoader().load(moonUrl); moonTex.colorSpace = THREE.SRGBColorSpace; moonTex.anisotropy = 4;
+  const moonTex = getMoonTex();
   const moon = new THREE.Mesh(new THREE.SphereGeometry(EARTH.r * 0.273, 64, 48), new THREE.MeshStandardMaterial({ map: moonTex, roughness: 1, metalness: 0 }));          // 月亮的半径是地球的 0.273
   moon.raycast = () => {}; root.add(moon);
-  const sunW = new THREE.Vector3();
+  const sunW = new THREE.Vector3(), sunDc = new THREE.Vector3(), sunProj = new THREE.Vector3(), sunDir2 = new THREE.Vector2();
+  let lastLeak = '';
   function skyStep(dt) {
     sunW.copy(earth.sunLocal).applyQuaternion(earth.spin.quaternion);          // 太阳此刻在哪个方向（世界坐标）
     sunGlare.position.copy(earth.root.position).addScaledVector(sunW, SUN_D);
     if (!leaving && !arriving && !diving) stage.sun.position.copy(sunW).multiplyScalar(9);          // 书、铜版也被这个太阳照着
     moon.rotation.y += dt * 0.004;
     // 太阳在画面外：那一侧透进暖光；在画面里：耀斑自己就够了，只加一点
-    const cam = stage.camera, dc = sunW.clone().transformDirection(cam.matrixWorldInverse), k = 1 - worldFade;
+    const cam = stage.camera, dc = sunDc.copy(sunW).transformDirection(cam.matrixWorldInverse), k = 1 - worldFade;
     const th = THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(-dc.z, -1, 1)));          // 太阳离镜头正前方多少度
     let a = 0, x = 50, y = 50;
-    if (th < 14) { const q = cam.position.clone().addScaledVector(sunW, 50).project(cam); a = 0.2 * k; x = ((q.x + 1) / 2) * 100; y = ((1 - q.y) / 2) * 100; }          // 在画面里：耀斑旁边再晕开一点
+    if (th < 14) { const q = sunProj.copy(cam.position).addScaledVector(sunW, 50).project(cam); a = 0.2 * k; x = ((q.x + 1) / 2) * 100; y = ((1 - q.y) / 2) * 100; }          // 在画面里：耀斑旁边再晕开一点
     else if (th < 115) {          // 在画面外：从那一侧的画面边上透进来，越偏越淡，转到身后就没有了
-      const u = new THREE.Vector2(dc.x, dc.y).normalize();
+      const u = sunDir2.set(dc.x, dc.y).normalize();
       a = 0.5 * (1 - THREE.MathUtils.smoothstep(th, 55, 115)) * k;
       x = 50 + u.x * 66; y = 50 - u.y * 66;
     }
-    leak.style.background = `radial-gradient(circle at ${x.toFixed(1)}% ${y.toFixed(1)}%, rgba(255,214,160,${(a).toFixed(3)}) 0%, rgba(255,180,110,${(a * 0.35).toFixed(3)}) 28%, rgba(255,170,100,0) 62%)`;
+    const bg = `radial-gradient(circle at ${x.toFixed(1)}% ${y.toFixed(1)}%, rgba(255,214,160,${(a).toFixed(3)}) 0%, rgba(255,180,110,${(a * 0.35).toFixed(3)}) 28%, rgba(255,170,100,0) 62%)`;
+    if (bg !== lastLeak) { lastLeak = bg; leak.style.background = bg; }
   }
   /** 月亮挂在哪：按镜头摆在地球左上方的远处（屏幕上固定的位置，窗口比例变了也不跑出画面） */
   function placeMoon(tg, dir, dist) {
@@ -785,6 +751,8 @@ export async function bootGeoWorld(stage, { focus = null, settle = 0 } = {}) {
   };
   if (!backFrom) introApply(0);
   const introStart = () => { if (intro.t >= 0) return; intro.t = 0; document.body.classList.remove('geo-in-wait'); document.body.classList.add('geo-in-go'); setTimeout(() => document.body.classList.remove('geo-in-go'), 2200); };
+  const _yAxis = new THREE.Vector3(0, 1, 0), _spinDelta = new THREE.Quaternion();
+  const _tmpV1 = new THREE.Vector3(), _tmpV2 = new THREE.Vector3(), _tmpV3 = new THREE.Vector3(), _tmpV4 = new THREE.Vector3();
   stage.updaters.add((dt) => {
     if (intro.t >= 0 && intro.t < 1.6) {
       intro.t = Math.min(1.6, intro.t + dt);
@@ -803,11 +771,11 @@ export async function bootGeoWorld(stage, { focus = null, settle = 0 } = {}) {
       bo.hot += ((bo.b.id === hotBook ? 1 : 0) - bo.hot) * Math.min(1, dt * 6);
       bo.lean.position.z = bo.hot * 0.22; bo.lean.position.y = bo.hot * 0.06;
       bo.lamp.material.opacity = (0.35 + bo.hot * 0.65) * (1 - worldFade);
-      const w = new THREE.Vector3(0, -0.12, 0.3); bo.g.localToWorld(w); bo.label.at(w).show(worldFade < 0.3 && bo.mesh.parent === bo.lean);
+      _tmpV1.set(0, -0.12, 0.3); bo.g.localToWorld(_tmpV1); bo.label.at(_tmpV1).show(worldFade < 0.3 && bo.mesh.parent === bo.lean);
       bo.label.el.classList.toggle('hot', bo.hot > 0.5);
     }
     if (!leaving && !arriving && !diving) earth.root.position.y = EARTH.y + Math.sin(performance.now() / 2400) * 0.012;          // 一开始离开就不再浮动（从山上回来那一下，地球还是放大了几百倍的那颗，不能挪）          // 很轻地浮着
-    if (!drag && !hovered && !earth.target && !earth.active && !leaving && !diving) earth.spin.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dt * 0.03));
+    if (!drag && !hovered && !earth.target && !earth.active && !leaving && !diving) earth.spin.quaternion.premultiply(_spinDelta.setFromAxisAngle(_yAxis, dt * 0.03));
     earth.update(dt, { camera: stage.camera, bookTop: 0, shadowK: 0 });
     skyStep(dt);
     time.update(dt); time.show(!leaving && !arriving && !diving && !toDesk);
@@ -815,14 +783,14 @@ export async function bootGeoWorld(stage, { focus = null, settle = 0 } = {}) {
     const showLens = !leaving && !arriving && !diving && !toDesk && worldFade < 0.01; for (const v of LENS) v.el.classList.toggle('hidden', !showLens); lensHint.classList.toggle('hidden', !showLens);
     placeOverlay();
     if (worldFade < 0.001 && !leaving && !diving && !arriving) {          // 太阳耀斑压在月亮下面那块读数上（中国的夜里常这样）：耀斑淡一点，字看得清
-      const q = sunGlare.position.clone().project(stage.camera), gx = ((q.x + 1) / 2) * innerWidth, gy = ((1 - q.y) / 2) * innerHeight, rb = time.el.getBoundingClientRect();
+      const q = _tmpV1.copy(sunGlare.position).project(stage.camera), gx = ((q.x + 1) / 2) * innerWidth, gy = ((1 - q.y) / 2) * innerHeight, rb = time.el.getBoundingClientRect();
       const over = q.z < 1 && gx > rb.left - 50 && gx < rb.right + 50 && gy > rb.top - 50 && gy < rb.bottom + 50;
       glareK += ((over ? 0.28 : 1) - glareK) * Math.min(1, dt * 3); sunGlare.material.opacity = glareK;
     }
     if (home.userData.n) {
       const face = earth.facing(home.userData.n, stage.camera), k = Math.max(0, Math.min(1, (face - 0.15) / 0.15)) * (1 - worldFade);
       homeM.opacity = 0.95 * k; homeRing.scale.setScalar(1 + 0.18 * Math.sin(performance.now() / 420));          // 轻轻一呼一吸，好找
-      homeTag.at(home.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3().setFromMatrixColumn(stage.camera.matrixWorld, 0).multiplyScalar(0.02))).show(k > 0.5 && !leaving && !arriving);
+      homeTag.at(home.getWorldPosition(_tmpV1).add(_tmpV2.setFromMatrixColumn(stage.camera.matrixWorld, 0).multiplyScalar(0.02))).show(k > 0.5 && !leaving && !arriving);
     }
     stars.rotation.y += dt * 0.002;
     const spinA = 2 * Math.atan2(earth.spin.quaternion.y, earth.spin.quaternion.w);
@@ -835,14 +803,18 @@ export async function bootGeoWorld(stage, { focus = null, settle = 0 } = {}) {
       sunOnGlobe.position.copy(earth.sunLocal).multiplyScalar(1.01);
       const vis = worldFade < 0.5 && !leaving && !diving;
       sunSpr.visible = sunCore.visible = vis; hours.visible = worldFade < 0.99;
-      const sp = sunSpr.position.clone().add(new THREE.Vector3(0, -0.02, 0.32)), sx = sp.clone().project(stage.camera);
-      const clash = bookObjs.some((bo) => { const q = bo.label.pos.clone().project(stage.camera); return Math.abs(q.x - sx.x) * innerWidth < 130 && Math.abs(q.y - sx.y) * innerHeight < 70; });          // 压在书名上就不写
+      const sp = _tmpV1.copy(sunSpr.position).add(_tmpV2.set(0, -0.02, 0.32)), sx = _tmpV2.copy(sp).project(stage.camera);
+      const clash = bookObjs.some((bo) => { const q = _tmpV3.copy(bo.label.pos).project(stage.camera); return Math.abs(q.x - sx.x) * innerWidth < 130 && Math.abs(q.y - sx.y) * innerHeight < 70; });          // 压在书名上就不写
       sunTag.at(sp).show(vis && !sunDragged && !hovered && !clash);          // 写在太阳靠镜头这一侧
       const camAz = Math.atan2(stage.camera.position.z, stage.camera.position.x) - 0.62;          // 刻线的名字写在前方偏右，不压住正前方那本书
-      for (const c of circleTags) { const rr = (c.colat / 90) * RING.r; c.t.at(new THREE.Vector3(Math.cos(camAz) * rr, 0.02, Math.sin(camAz) * rr)).show(vis); }
+      for (const c of circleTags) { const rr = (c.colat / 90) * RING.r; c.t.at(Math.cos(camAz) * rr, 0.02, Math.sin(camAz) * rr).show(vis); }
     }
     // 明信片跟着旗
-    if (cardFor?.pn) { const cam = stage.camera, right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), w = earth.pinWorld(cardFor.pn), toRight = (cardFor.pn.side ?? 1) < 0, edge = earth.root.position.clone().addScaledVector(right, EARTH.r * (toRight ? 1 : -1)); const sx = (edge.clone().project(cam).x + 1) / 2 * innerWidth + (toRight ? 1 : -1) * ((card.el.offsetWidth || 214) / 2 + 22), sy = ((1 - w.clone().project(cam).y) / 2) * innerHeight; card.at(new THREE.Vector3((sx / innerWidth) * 2 - 1, 1 - (sy / innerHeight) * 2, 0.5).unproject(cam)); }
+    if (cardFor?.pn) {
+      const cam = stage.camera, right = _tmpV1.setFromMatrixColumn(cam.matrixWorld, 0), w = earth.pinWorld(cardFor.pn, _tmpV2), toRight = (cardFor.pn.side ?? 1) < 0, edge = _tmpV3.copy(earth.root.position).addScaledVector(right, EARTH.r * (toRight ? 1 : -1));
+      const sx = (_tmpV3.project(cam).x + 1) / 2 * innerWidth + (toRight ? 1 : -1) * ((card.el.offsetWidth || 214) / 2 + 22), sy = ((1 - w.project(cam).y) / 2) * innerHeight;
+      card.at(_tmpV4.set((sx / innerWidth) * 2 - 1, 1 - (sy / innerHeight) * 2, 0.5).unproject(cam));
+    }
 
 
     if (leaving) { leaving.t += dt; land(dt); }

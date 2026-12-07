@@ -21,7 +21,7 @@ export function paperSheet(group, { w = 0.6, d = 0.3, x = 0, z = 0.03 } = {}) {
     const gr = g.createRadialGradient(W / 2, H / 2, H * 0.12, W / 2, H / 2, W * 0.5);
     gr.addColorStop(0, 'rgba(253,251,245,0.9)'); gr.addColorStop(0.62, 'rgba(253,251,245,0.82)'); gr.addColorStop(1, 'rgba(253,251,245,0)');
     g.fillStyle = gr; g.fillRect(0, 0, W, H);
-  });
+  }, { shared: true });
   const sheet = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshLambertMaterial({ map: sheetTex, transparent: true, depthWrite: false }));
   sheet.rotation.x = -Math.PI / 2; sheet.position.set(x, 0.0004, z); sheet.receiveShadow = true; sheet.renderOrder = 1;
   sheet.raycast = () => {}; sheet.userData.noFrame = true;

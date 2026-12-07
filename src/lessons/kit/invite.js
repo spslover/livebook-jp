@@ -7,7 +7,7 @@ import { canvasTex } from './props.js';
 let tex = null;
 const ringTex = () => tex || (tex = canvasTex(128, 128, (g, W) => {
   g.strokeStyle = 'rgba(255,255,255,1)'; g.lineWidth = 7; g.beginPath(); g.arc(W / 2, W / 2, W * 0.4, 0, Math.PI * 2); g.stroke();
-}));
+}, { shared: true }));
 
 export function inviteRing(group, { color = 0xff6a3d, ground = 0.02, minOpacity = 0 } = {}) {
   const ring = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: ringTex(), color, transparent: true, opacity: 0, depthWrite: false }));

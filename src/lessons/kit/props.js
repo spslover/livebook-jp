@@ -16,7 +16,7 @@ export function texClones(url) {
   return { base, clone() { const t = base.clone(); if (!base.image) { t.version = 0; pend.push(t); } return t; } };
 }
 
-export function canvasTex(w, h, draw, { repeat, srgb = true } = {}) {
+export function canvasTex(w, h, draw, { repeat, srgb = true, shared = false } = {}) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
@@ -24,6 +24,7 @@ export function canvasTex(w, h, draw, { repeat, srgb = true } = {}) {
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
+  if (shared) t.userData.shared = true;
   t.canvas = c;
   return t;
 }

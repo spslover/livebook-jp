@@ -48,6 +48,7 @@ export class LiveLayer {
   constructor({ stage, book, textures, hotspots, panel, content, onChange, bookView }) {
     Object.assign(this, { stage, book, textures, hotspots, panel, content, onChange, bookView });
     this.active = null;
+    this._openSeq = 0;
     this.raycaster = new THREE.Raycaster();
     this.touchRay = new TouchRaycaster();
     this.raycaster.params.Line = { threshold: 0.01 };
@@ -56,9 +57,17 @@ export class LiveLayer {
 
   get isOpen() { return !!this.active; }
 
+  cancelOpening() {
+    if (!this.opening) return;
+    this._openSeq++;
+    this.opening = false;
+    this.loadingId = null;
+  }
+
   async open(spot) {
     if (this.active || this.opening) return;
     this.opening = true;
+    const seq = ++this._openSeq;
     const { book, stage, textures } = this;
     const side = book.sideOf(spot.page);
     // spot.def：已经加载好的活页（地球目录这种不在课本某张图上的）。活页的代码拿不到（网站更新后开着的旧页面、断网）：
@@ -66,8 +75,12 @@ export class LiveLayer {
     this.loadingId = spot.lesson; this.openError = null;
     let def;
     try { def = spot.def || (await this.content.lessons[spot.lesson].load()).default; }
-    catch (err) { this.opening = false; this.openError = err; throw err; }
-    finally { this.loadingId = null; }
+    catch (err) {
+      if (this._openSeq === seq) { this.opening = false; this.openError = err; }
+      throw err;
+    }
+    finally { if (this._openSeq === seq) this.loadingId = null; }
+    if (this._openSeq !== seq) return;
 
     let card = null, hole = null, crop = null, root = null, inst = null, tags = [], nb = null, board = null, toggles = [];
     try {
@@ -247,6 +260,7 @@ export class LiveLayer {
       } else {
         this.panel.home.classList.toggle('board', MODE === 'float');
         this.panel.home.classList.remove('folded');
+        document.body?.classList?.remove('panel-folded');
         // 预测阶段：隐藏标签和会泄露答案的现象（实验自己实现 predicting(on)）
         const onStep = (i) => { const on = i === 0 && !this.panel.explore; document.body.classList.toggle('predicting', on); this.active?.inst.predicting?.(on); inst.predicting?.(on); };
         api = this.panel.open(def, { pageLabel: `课本第 ${pageNum} 页`, book: { base: this.content.base, PW: book.PW, PH: book.PH, real: this.textures.source.kind !== 'placeholder', pageUrl: (pg) => this.textures.source.url('hi', pg) }, onStep, onClose: () => (WD?.onClose ? WD.onClose() : this.close()), closeText: WD?.closeText, crumb: WD?.crumb, links: WD?.links, figText: WD?.figText, foldable: MODE === 'float' || stand,
@@ -411,6 +425,7 @@ export class LiveLayer {
   }
 
   close({ quick = false, world = null } = {}) {
+    this.cancelOpening();
     const A = this.active;
     if (!A || A.closing) return;
     A.closing = true; tagFocus(null);
@@ -437,7 +452,10 @@ export class LiveLayer {
   }
 
   /** 活页正在收回书里（约一秒）时，要马上翻页：不等动画，直接收完 */
-  finishClosing() { if (this.active?.closing) this._finishClose(); }
+  finishClosing() {
+    this.cancelOpening();
+    if (this.active?.closing) this._finishClose();
+  }
 
   /** 整颗地球落下去以后：活页里的那颗地球（连同活页的其他东西）现出来 */
   release() {
@@ -491,7 +509,7 @@ export class LiveLayer {
         const sx = A.s0 + (1 - A.s0) * g; A.root.scale.set(sx, sx * Math.max(0.002, backOut(clamp01((t - 0.06) / (RISE_T - 0.06)))), sx);
         A.world.onGrow?.(k);
         A.root.visible = true;
-        for (const tg of A.tags) { const o = clamp01((k - 0.8) / 0.2); tg.el.style.visibility = o > 0 ? '' : 'hidden'; tg.el.style.opacity = o; }
+        for (const tg of A.tags) { const o = clamp01((k - 0.8) / 0.2); tg.el.style.visibility = o > 0 ? '' : 'hidden'; tg.fade(o); }
       } else if (wm === 'pin') {
         // 从地球上那一点长出来：一边长大，一边沿一道弧线落到书页正中（收起时倒着走，回到角上那颗地球的旗里）
         const k = clamp01(t / PIN_T), e = easeInOut(k), from = A.world.from?.() || A.from;
@@ -499,7 +517,7 @@ export class LiveLayer {
         const s0 = 0.015; A.root.scale.setScalar(s0 + (1 - s0) * e);          // 和位置一起走：在角上时还小，越近越大
         if (!A.closing) A.world.onGrow?.(k);
         A.root.visible = true;
-        for (const tg of A.tags) { const o = A.closing ? 0 : clamp01((k - 0.85) / 0.15); tg.el.style.visibility = o > 0 ? '' : 'hidden'; tg.el.style.opacity = o; }
+        for (const tg of A.tags) { const o = A.closing ? 0 : clamp01((k - 0.85) / 0.15); tg.el.style.visibility = o > 0 ? '' : 'hidden'; tg.fade(o); }
       } else {
         A.root.position.copy(A.to); A.root.position.y += A.liftCur; A.root.scale.setScalar(1);
         A.root.visible = !A.hold && !A.closing;
@@ -528,7 +546,7 @@ export class LiveLayer {
     const sy = Math.max(0.001, backOut(pop));
     A.root.scale.set(0.45 + 0.55 * easeOut(pop), sy, 0.45 + 0.55 * easeOut(pop));
     A.root.visible = pop > 0;
-    if (flat) for (const tg of A.tags) { const o = A.closing ? 0 : clamp01((pop - 0.8) / 0.2); tg.el.style.visibility = o > 0 ? '' : 'hidden'; tg.el.style.opacity = o; }          // 牌子跟着模型长好，慢慢浮出来，不一下子全蹦出来
+    if (flat) for (const tg of A.tags) { const o = A.closing ? 0 : clamp01((pop - 0.8) / 0.2); tg.el.style.visibility = o > 0 ? '' : 'hidden'; tg.fade(o); }          // 牌子跟着模型长好，慢慢浮出来，不一下子全蹦出来
     else for (const tg of A.tags) tg.el.style.visibility = pop > 0.85 && !A.closing ? '' : 'hidden';
 
     if (!A.closing || t > 0.4) A.inst.update?.(dt, time);

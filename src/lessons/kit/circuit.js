@@ -342,7 +342,7 @@ export function battery(name, { cells = 2, emf = 1.5, r = 0.15 } = {}) {
 
 let _plus;
 function plusTex() {
-  return (_plus ||= canvasTex(32, 32, (g) => { g.fillStyle = '#c0392b'; g.fillRect(13, 4, 6, 24); g.fillRect(4, 13, 24, 6); }));
+  return (_plus ||= canvasTex(32, 32, (g) => { g.fillStyle = '#c0392b'; g.fillRect(13, 4, 6, 24); g.fillRect(4, 13, 24, 6); }, { shared: true }));
 }
 
 /** 学生电源（输出电压固定，面板上显示电压）。端子 '+'、'-'。 */
@@ -568,7 +568,7 @@ function coilTex() {
     g.fillStyle = '#8a5a34'; g.fillRect(0, 0, W, H);
     g.strokeStyle = 'rgba(255,220,170,.55)'; g.lineWidth = 2;
     for (let x = 0; x < W; x += 5) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 3, H); g.stroke(); }
-  }));
+  }, { shared: true }));
 }
 
 /**

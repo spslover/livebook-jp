@@ -75,15 +75,12 @@ export class Stage {
     this._right = new THREE.Vector3();
     this._camUp = new THREE.Vector3();
     this.updaters = new Set();
-    if (STYLE === 'ink') {
+    this.onContextRestored = new Set();
+    this._wantPost = STYLE === 'ink';
+    this._postLoading = false;
+    if (this._wantPost) {
       document.body.classList.add('ink-style');
-      import('./InkPost.js')
-        .then(({ InkPost }) => {
-          if (this._contextLost) return;
-          this.post = new InkPost(this.renderer, this.scene, this.camera);
-          this.post.setSize(viewport.width, viewport.height);
-        })
-        .catch((err) => rememberRuntimeError(err, 'inkpost'));
+      this._initPost();
     }
     this.timer = new THREE.Timer();
     this.timer.connect?.(document);
@@ -102,10 +99,35 @@ export class Stage {
       clearTimeout(this._lostTimer);
       this._lostTimer = 0;
       this._contextLost = false;
+      if (this._wantPost) {
+        this.post?.dispose?.();
+        this.post = null;
+        this._initPost();
+      }
       this.resize();
+      for (const fn of this.onContextRestored) {
+        try { fn(); } catch (err) { rememberRuntimeError(err, 'webgl-restore'); }
+      }
     });
     this.resize();
     addEventListener(viewport.phone ? 'phoneviewportresize' : 'resize', () => this.resize());
+  }
+
+  _initPost() {
+    if (!this._wantPost || this._contextLost || this._postLoading) return;
+    this._postLoading = true;
+    import('./InkPost.js')
+      .then(({ InkPost }) => {
+        this._postLoading = false;
+        if (this._contextLost) return;
+        this.post?.dispose?.();
+        this.post = new InkPost(this.renderer, this.scene, this.camera);
+        this.post.setSize(viewport.width, viewport.height);
+      })
+      .catch((err) => {
+        this._postLoading = false;
+        rememberRuntimeError(err, 'inkpost');
+      });
   }
 
   /** 手机上的视差：手机一歪，画面跟着轻轻转一点，像隔着一块玻璃看桌上的东西（电脑上是跟着鼠标）。首页书桌和地理世界开。

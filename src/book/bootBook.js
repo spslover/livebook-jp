@@ -154,7 +154,7 @@ export async function bootBook(id, { stage = null, handoff = null } = {}) {
       if (world.state === 'topic') return world.toHub().then(go);
       return go();
     }
-    if (live.isOpen) live.close();
+    if (live.isOpen || live.opening) live.close();
     const target = book.leafForPage(idx);
     if (book.current === target && !book.busy) { if (then) live.open(then); return; }
     pendingLesson = then || null;
@@ -226,7 +226,7 @@ export async function bootBook(id, { stage = null, handoff = null } = {}) {
     clearPendingLesson();
     closeDrawer(); hideHint();
     document.body.classList.add('shelf-leave');
-    if (live.isOpen) live.close();
+    if (live.isOpen || live.opening) live.close();
     world?.hide();          // 地球沉回书里，书再合上
     stage.calm = true;          // 不跟着鼠标晃：两边同一个画面
     const t0 = performance.now();
@@ -435,11 +435,11 @@ export async function bootBook(id, { stage = null, handoff = null } = {}) {
   stage.updaters.add(() => { if (stage._interacting) viewctl.classList.toggle('changed', stage.viewChanged); });
 
   addEventListener('keydown', (e) => {
-    if (document.querySelector('dialog:modal, dialog[open]') || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    if (document.querySelector('dialog[open]') || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
     if (e.key === 'Escape') {
       const cz = document.querySelector('.chart-zoom');
       if (cz) { cz.click(); return; }
-      if (world && world.state === 'topic') world.toHub(); else if (live.isOpen) live.close(); else closeDrawer();
+      if (world && world.state === 'topic') world.toHub(); else if (live.isOpen || live.opening) live.close(); else closeDrawer();
     }
     if (live.isOpen || world?.busy) return;
     if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); book.next(); hideHint(); }

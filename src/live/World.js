@@ -15,9 +15,6 @@ import { TERRAIN, loadTerrain, terrainBlock, blockAt, bookCamera } from '../worl
 import { T as tr } from '../i18n/i18n.js';
 import { takeSessionJson } from '../ui/storage.js';
 
-/** 哪些书用地球主探索：高中地理（初中七年级那本照旧） */
-export const worldBook = (id) => /^dili-(bx|xb)/.test(String(id));
-
 const KIND_TEXT = { place: '地点', globe: '整个地球', idea: '原理' };
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const HUB_R = 0.8, HUB_Y = 0.13, HUB_BACK = 0.03;
