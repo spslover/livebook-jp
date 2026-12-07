@@ -13,6 +13,7 @@ import { h } from '../ui/Panel.js';
 import { tag } from '../ui/tags.js';
 import { TERRAIN, loadTerrain, terrainBlock, blockAt, bookCamera } from '../world/terrain.js';
 import { T as tr } from '../i18n/i18n.js';
+import { takeSessionJson } from '../ui/storage.js';
 
 /** 哪些书用地球主探索：高中地理（初中七年级那本照旧） */
 export const worldBook = (id) => /^dili-(bx|xb)/.test(String(id));
@@ -246,7 +247,7 @@ export class World {
    *  再按那边传过来的“镜头 → 地形块”的矩阵摆同样一块：截图揭开时它不动，只有四周从山换成课本 */
   async prepareBlock(id, place) {
     const def = TERRAIN[place], it = this.items?.find((x) => x.id === id);
-    let rel = null; try { rel = JSON.parse(sessionStorage.getItem('livebook.block') || 'null'); sessionStorage.removeItem('livebook.block'); } catch { /* 没有就照常从地球上长出来 */ }
+    const rel = takeSessionJson('livebook.block');
     if (!def || !it || !rel || rel.place !== place || !Array.isArray(rel.m) || rel.m.length !== 16 || !rel.m.every(Number.isFinite)) return;
     this.content.lessons[id]?.load?.().catch(() => {});          // 活页的代码先下好：落到书页上就能接着长出来，不在那里停着等
     this.book.current = this.book.leafForPage(it.spot.page); this.book._rest();

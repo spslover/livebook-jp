@@ -20,3 +20,16 @@ export function setSession(key, val) {
 export function removeSession(key) {
   try { sessionStorage.removeItem(key); } catch {}
 }
+export function getSessionJson(key, fallback = null) {
+  try { const raw = sessionStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; }
+}
+export function takeSession(key, fallback = null) {
+  const val = getSession(key, fallback);
+  removeSession(key);
+  return val;
+}
+export function takeSessionJson(key, fallback = null) {
+  const val = getSessionJson(key, fallback);
+  removeSession(key);
+  return val;
+}

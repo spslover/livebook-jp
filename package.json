@@ -10,7 +10,10 @@
     "dev": "vite",
     "prebuild": "node tools/copy_pdfjs.mjs",
     "build": "vite build --configLoader native && node tools/build_feedback.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.js server/feedback-worker.test.js",
+    "check:i18n": "node tools/i18n_check.mjs && node tools/i18n_check.mjs en",
+    "check:offline": "node tools/check-offline.mjs"
   },
   "dependencies": {
     "n8ao": "^2.0.1",

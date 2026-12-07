@@ -16,6 +16,7 @@ import moonUrl from '../lessons/data/moon.jpg';
 import { TERRAIN, loadTerrain, globePatch, frameAt, toLocal, elevAt, terrainBlock, bookCamera, blockStartRel } from './terrain.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
+import { setSession, takeSession } from '../ui/storage.js';
 
 const $ = (s) => document.querySelector(s);
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -188,8 +189,7 @@ export async function bootGeoWorld(stage, { focus = null, settle = 0 } = {}) {
     homeTag.text(`<b>你在这里</b><small>${city.name}</small>`);
   });
 
-  let backFrom = null;          // 从哪本书里回来的（那本书从书里的位置飞回书圈）
-  try { backFrom = sessionStorage.getItem('livebook.worldFrom'); sessionStorage.removeItem('livebook.worldFrom'); } catch { /* 隐私模式 */ }
+  const backFrom = takeSession('livebook.worldFrom');          // 从哪本书里回来的（那本书从书里的位置飞回书圈）
   // ---- 书圈：每本书立着，封面朝外，往后仰一点 ----
   const ring = new THREE.Group(); root.add(ring);
   const loader = new THREE.TextureLoader(), bookObjs = [];
@@ -455,7 +455,7 @@ export async function bootGeoWorld(stage, { focus = null, settle = 0 } = {}) {
     transApply(G.L, G.raw);
     if (G.raw >= 1 && !G.sent && (stage.settled(0.004, { parallax: true }) || G.t > 3.2)) {
       G.sent = true;
-      try { sessionStorage.setItem('livebook.snap', stage.snapshot()); } catch { /* 存不下就直接换 */ }
+      setSession('livebook.snap', stage.snapshot());
       if (!window.__geoStay) location.href = G.url;          // __geoStay：测试脚本停在落好的这一帧看
     }
   }
@@ -655,8 +655,8 @@ export async function bootGeoWorld(stage, { focus = null, settle = 0 } = {}) {
     if (u >= 1 && !D.sent) {          // 停稳了：这一帧和书里的头一帧一样
       D.sent = true;
       const el = stage.renderer.domElement;
-      try { sessionStorage.setItem('livebook.snap', stage.snapshot(el.width, el.height)); } catch { try { sessionStorage.setItem('livebook.snap', stage.snapshot()); } catch { /* 存不下就直接换 */ } }          // 按屏幕的实际像素截：揭开时这块地形不会从糊变清楚
-      try { sessionStorage.setItem('livebook.block', JSON.stringify({ place: D.pn.place, m: D.rel.elements.map((v) => +v.toFixed(7)) })); } catch { /* 书里就照常从地球上长出来 */ }
+      if (!setSession('livebook.snap', stage.snapshot(el.width, el.height))) setSession('livebook.snap', stage.snapshot());          // 按屏幕的实际像素截：揭开时这块地形不会从糊变清楚
+      setSession('livebook.block', JSON.stringify({ place: D.pn.place, m: D.rel.elements.map((v) => +v.toFixed(7)) }));
       const it = D.it, pn = D.pn;
       if (!window.__geoStay) location.href = `${bookHref(it.book.id)}#live=${it.id}&place=${encodeURIComponent(pn.place)}&via=block`;
     }
@@ -712,21 +712,29 @@ export async function bootGeoWorld(stage, { focus = null, settle = 0 } = {}) {
     // 目录页、右上角的读数、旗上的字先淡掉（截图只截得到画面，截不到这些网页元素）：等它们淡完再截图换页面
     uiLeave(true); time.el.classList.add('hidden'); document.body.classList.add('geo-leaving'); stage.calm = true;
     setTimeout(() => {
-    try {
-      // 回书桌：记下地球此刻在屏幕上的哪儿、多大、哪一面朝外——书桌那边的地球仪从这里落回铜圈
       const cam = stage.camera, c = earth.root.getWorldPosition(new THREE.Vector3()), e = c.clone().addScaledVector(new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), earth.root.scale.x);
       const px = (v) => { const p = v.clone().project(cam); return [((p.x + 1) / 2) * innerWidth, ((1 - p.y) / 2) * innerHeight]; }, [cx, cy] = px(c), [ex, ey] = px(e);
-      sessionStorage.setItem('livebook.homeFromWorld', JSON.stringify({ cx, cy, r: Math.hypot(ex - cx, ey - cy), spin: 2 * Math.atan2(earth.spin.quaternion.y, earth.spin.quaternion.w) }));
-      sessionStorage.setItem('livebook.snap', stage.snapshot());
-    } catch { /* 存不下就直接换 */ }
+      setSession('livebook.homeFromWorld', JSON.stringify({ cx, cy, r: Math.hypot(ex - cx, ey - cy), spin: 2 * Math.atan2(earth.spin.quaternion.y, earth.spin.quaternion.w) }));
+      setSession('livebook.snap', stage.snapshot());
     location.href = shelfHref();
     }, 450);
   };
   stage.onResize = () => shot();
 
   // ---- 光线：指着的旗连到它所在的那本书（指着一本书时，连到这本书在地球正面的所有旗） ----
+  const THREAD_SEGS = 28;
   const threads = [];
-  const thread = () => { const l = new Line2(new LineGeometry(), new LineMaterial({ color: 0xffffff, linewidth: 1.8, worldUnits: false, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending })); l.raycast = () => {}; l.frustumCulled = false; root.add(l); return l; };
+  const thread = () => {
+    const g = new LineGeometry();
+    g.setPositions(new Float32Array((THREAD_SEGS + 1) * 3));
+    const l = new Line2(g, new LineMaterial({ color: 0xffffff, linewidth: 1.8, worldUnits: false, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+    l.raycast = () => {};
+    l.frustumCulled = false;
+    l.userData.prev = new Float64Array(7);
+    l.userData.hasPrev = false;
+    root.add(l);
+    return l;
+  };
   let threadKey = '', threadK = 0;
   const P0 = new THREE.Vector3(), P1 = new THREE.Vector3(), C = new THREE.Vector3(), Q = new THREE.Vector3();
   function drawThreads(dt) {
@@ -738,13 +746,34 @@ export async function bootGeoWorld(stage, { focus = null, settle = 0 } = {}) {
     const k = ease(threadK);
     while (threads.length < pins.length) threads.push(thread());
     threads.forEach((l, i) => {
-      const p = pins[i]; l.visible = !!p; if (!p) return;
+      const p = pins[i];
+      if (!p) { l.visible = false; l.userData.hasPrev = false; return; }
+      l.visible = true;
       earth.pinWorld(p.pn, P0); bo.lean.localToWorld(P1.set(0, RING.h + 0.02, 0));
-      C.copy(P0).add(P1).multiplyScalar(0.5); Q.set(C.x, 0, C.z).normalize(); C.addScaledVector(Q, 0.45).add(new THREE.Vector3(0, 0.25, 0));
-      const pts = [], n = 28, m = Math.max(1, Math.round(n * k));
-      for (let j = 0; j <= m; j++) { const t = j / n, u = 1 - t; pts.push(u * u * P0.x + 2 * u * t * C.x + t * t * P1.x, u * u * P0.y + 2 * u * t * C.y + t * t * P1.y, u * u * P0.z + 2 * u * t * C.z + t * t * P1.z); }
-      l.geometry.dispose(); l.geometry = new LineGeometry(); l.geometry.setPositions(pts);
       l.material.color.set(p.it.color); l.material.opacity = 0.95;
+      const prev = l.userData.prev;
+      if (l.userData.hasPrev
+        && Math.abs(prev[0] - P0.x) < 1e-5 && Math.abs(prev[1] - P0.y) < 1e-5 && Math.abs(prev[2] - P0.z) < 1e-5
+        && Math.abs(prev[3] - P1.x) < 1e-5 && Math.abs(prev[4] - P1.y) < 1e-5 && Math.abs(prev[5] - P1.z) < 1e-5
+        && Math.abs(prev[6] - k) < 1e-4) return;
+      prev[0] = P0.x; prev[1] = P0.y; prev[2] = P0.z;
+      prev[3] = P1.x; prev[4] = P1.y; prev[5] = P1.z; prev[6] = k;
+      l.userData.hasPrev = true;
+      C.copy(P0).add(P1).multiplyScalar(0.5); Q.set(C.x, 0, C.z).normalize(); C.addScaledVector(Q, 0.45); C.y += 0.25;
+      const buf = l.geometry.attributes.instanceStart.data;
+      const arr = buf.array;
+      let px = P0.x, py = P0.y, pz = P0.z;
+      for (let j = 1; j <= THREAD_SEGS; j++) {
+        const t = (j / THREAD_SEGS) * k, u = 1 - t;
+        const nx = u * u * P0.x + 2 * u * t * C.x + t * t * P1.x;
+        const ny = u * u * P0.y + 2 * u * t * C.y + t * t * P1.y;
+        const nz = u * u * P0.z + 2 * u * t * C.z + t * t * P1.z;
+        const o = (j - 1) * 6;
+        arr[o] = px; arr[o + 1] = py; arr[o + 2] = pz;
+        arr[o + 3] = nx; arr[o + 4] = ny; arr[o + 5] = nz;
+        px = nx; py = ny; pz = nz;
+      }
+      buf.needsUpdate = true;
     });
   }
 

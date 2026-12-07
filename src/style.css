@@ -1035,6 +1035,7 @@ body:not(.shelf-leave) #viewctl button { pointer-events:auto; }
 
 /* On-site feedback preview: paper surface, compact form, contextual attachment. */
 .fb-dialog { width:min(880px,calc(100vw - 40px)); max-height:calc(100dvh - 40px); padding:0; border:1px solid #d6cab6; border-radius:18px; background:#fcfaf4; color:#333e44; box-shadow:0 30px 100px #30271f55; font:14px/1.6 var(--sans); }
+.fb-dialog-fallback { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); margin:0; z-index:9500; box-shadow:0 30px 100px #30271f55, 0 0 0 100vmax #24272380; max-height:calc(100dvh - 40px); overflow:auto; }
 .fb-dialog::backdrop, .fb-lightbox::backdrop { background:#24272380; backdrop-filter:blur(4px); }
 .fb-dialog * { box-sizing:border-box; }
 .fb-close { position:absolute;right:19px;top:14px;width:36px;height:36px;border:0;border-radius:50%;background:transparent;color:#696e68;font:28px/1 var(--sans);cursor:pointer; }

@@ -37,14 +37,15 @@ function sharp(c) {
 }
 
 /** 从课本高清页里截一块：rect 是 PDF 点 [x0, y0, x1, y1] */
-function pageCrop(book, page, [x0, y0, x1, y1]) {
+export function pageCrop(book, page, [x0, y0, x1, y1]) {
   // 按比例截取：宽度跟着纸卡走，背景图按同样的比例缩放，不会被裁掉
-  const PH = book.PW * 737.008 / 521.575;
+  const PH = book.PH || (book.PW * 737.008 / 521.575);
+  const dw = book.PW - (x1 - x0), dh = PH - (y1 - y0);
   const el = h('div', { class: 'page-crop', title: T('课本原文') });
   Object.assign(el.style, {
     aspectRatio: `${x1 - x0} / ${y1 - y0}`,
     backgroundSize: `${(book.PW / (x1 - x0)) * 100}% auto`,
-    backgroundPosition: `${(x0 / (book.PW - (x1 - x0))) * 100}% ${(y0 / (PH - (y1 - y0))) * 100}%`,
+    backgroundPosition: `${dw > 1e-6 ? (x0 / dw) * 100 : 0}% ${dh > 1e-6 ? (y0 / dh) * 100 : 0}%`,
   });
   (book.pageUrl ? book.pageUrl(page) : Promise.resolve(`${book.base}hi/${String(page).padStart(3, '0')}.jpg`)).then((u) => { if (u) el.style.backgroundImage = `url("${u}")`; }).catch(() => {});
   return el;
@@ -54,6 +55,9 @@ export class Panel {
   constructor(el) {
     this.home = el;
     this.el = el;
+    this._session = 0;
+    this._unlockT = 0;
+    this._sealT = 0;
   }
 
   /** 面板放到哪里：默认是页面左侧；立板模式下放进 3D 场景里的那块板上 */
@@ -61,6 +65,10 @@ export class Panel {
 
   /** def：实验定义（predict / conclusion / need…）；返回给实验用的接口。 */
   open(def, { pageLabel, onClose, foldable = false, onFold, book, onStep, closeText /* 放回书里 */, crumb = null, links = null, figText = null } = {}) {
+    const sid = ++this._session;
+    clearTimeout(this._unlockT);
+    clearTimeout(this._sealT);
+    this._unlockT = this._sealT = 0;
     const el = this.el;
     const keep = [...el.querySelectorAll(':scope > .board-ear, :scope > .board-tab')];
     el.innerHTML = '';
@@ -169,7 +177,7 @@ export class Panel {
       const box = h('details', { class: 'prev-record' }, h('summary', {}, `${T('上次的记录（')}${new Date(prev.t).toLocaleDateString('zh-CN')}）`), ...prevTables.map(renderSavedTable), safeChart ? h('img', { src: safeChart, style: 'width:100%' }) : null);
       this.dataEl.after(box);
     }
-    if (stamps.has(def.id)) setTimeout(() => this.unlock(true), 0);     // 以前做完过：结论可以直接看，但这一次的进度照常显示
+    if (stamps.has(def.id)) this._unlockT = setTimeout(() => { if (this._session === sid) this.unlock(true); }, 0);     // 以前做完过：结论可以直接看，但这一次的进度照常显示
 
     const self = this;
     return {
@@ -287,10 +295,16 @@ export class Panel {
 
   _openFlap() {
     if (!this.unlocked || this.flap.classList.contains('open')) return;
+    const sid = this._session;
     this._predictionComparison();
     this.flap.classList.add('open');
     this.flap.style.minHeight = `${this.answerEl.offsetHeight}px`;
-    this._sealT = setTimeout(() => { this.sealEl.classList.add('on'); stamps.give(this.def.id); this.tabs[2].classList.add('done'); }, 950);
+    this._sealT = setTimeout(() => {
+      if (this._session !== sid) return;
+      this.sealEl.classList.add('on');
+      stamps.give(this.def.id);
+      this.tabs[2].classList.add('done');
+    }, 950);
   }
 
   _predictionComparison() {
@@ -337,6 +351,10 @@ export class Panel {
   }
 
   close() {
+    this._session++;
+    clearTimeout(this._unlockT);
+    clearTimeout(this._sealT);
+    this._unlockT = this._sealT = 0;
     this._save();
     if (this.el !== this.home) return;      // 立板：内容留着，跟着板子一起倒下，最后由 LiveLayer 移除
     this.el.hidden = true;

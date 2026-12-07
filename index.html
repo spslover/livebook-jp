@@ -10,6 +10,10 @@
     // 从书里回到书架：书里最后一帧（合上的书）先盖在页面最上面，书架那边画好同一个画面再揭开（window.__dropSnap），换页面时不会白一下
     (function () {
       var d = document.documentElement;
+      try {
+        var l = localStorage.getItem('livebook.lang');
+        d.lang = l === 'ja' ? 'ja' : l === 'en' ? 'en' : 'zh-CN';
+      } catch (e) {}
       window.__dropSnap = function () {};
       try {
         var S = sessionStorage, snap = S.getItem('livebook.snap');
@@ -85,29 +89,103 @@
         + '.fail-card .re{background:#1f4f8f;color:#fff}.fail-card .tell{background:transparent;color:#1f4f8f;box-shadow:inset 0 0 0 1.5px rgba(31,79,143,.5)}'
         + '.fail-card small{display:block;margin-top:10px;color:#9a8f7c;font-size:11px;word-break:break-all}'
         + '.fail-card.float{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9000;margin:0}.fail-card .x{position:absolute;right:8px;top:4px;border:0;background:none;font:22px/1 sans-serif;color:#8a7d64;cursor:pointer}';
+      var L = {
+        zh: {
+          title: { slow: '还在打开…', inLoader: '没能打开', float: '有些内容没能打开' },
+          why: {
+            gl: '这个浏览器打不开活页课本的 3D 画面。',
+            old: '这个浏览器版本太旧，打不开活页课本。',
+            load: '有些文件没下载下来，可能是网络不太好。',
+            slow: '加载得有点久，可能是网络不太好，还在继续。',
+            def: '活页课本没能打开。',
+          },
+          tips: {
+            file: '把压缩包<b>解压到电脑上</b>，用新版的 Chrome 或 Edge 打开里面的“活页课本.html”，不要在聊天软件里直接预览。',
+            retry: '看看网络通不通，再点<b>“刷新再试”</b>。还是不行的话：',
+            wx: '在微信里：点右上角“···”，选<b>“在浏览器打开”</b>。',
+            desktop: '<b>电脑上使用更佳</b>：用新版的 Chrome 或 Edge 打开 livebook.derekfuture.club。',
+            ios: 'iPhone、iPad：系统升级到 iOS 15 以上，用 Safari 或 Chrome。',
+            android: '安卓手机：用 Chrome 或手机自带的浏览器。',
+          },
+          reload: '刷新再试',
+          tell: '告诉我',
+          closeLabel: '关上',
+        },
+        ja: {
+          title: { slow: '読み込み中…', inLoader: '開けませんでした', float: '一部の内容を開けませんでした' },
+          why: {
+            gl: 'このブラウザでは活葉教科書の 3D 表示を開けません。',
+            old: 'ブラウザのバージョンが古いため、活葉教科書を開けません。',
+            load: 'ファイルの読み込みに失敗しました。通信環境をご確認ください。',
+            slow: '読み込みに時間がかかっています。このままお待ちください。',
+            def: '活葉教科書を開けませんでした。',
+          },
+          tips: {
+            file: 'ZIP ファイルを<b>パソコンに解凍</b>し、最新の Chrome または Edge で中の HTML を開いてください。',
+            retry: '通信環境をご確認のうえ、<b>「再読み込み」</b>をお試しください。',
+            wx: 'WeChat 内の場合：右上の「···」から<b>「ブラウザで開く」</b>を選択してください。',
+            desktop: '<b>パソコンでの利用を推奨</b>：最新の Chrome または Edge で livebook.derekfuture.club を開いてください。',
+            ios: 'iPhone・iPad：iOS 15 以上で Safari または Chrome をご利用ください。',
+            android: 'Android：Chrome または標準ブラウザをご利用ください。',
+          },
+          reload: '再読み込み',
+          tell: '報告する',
+          closeLabel: '閉じる',
+        },
+        en: {
+          title: { slow: 'Still loading…', inLoader: 'Unable to open', float: 'Some content failed to load' },
+          why: {
+            gl: 'This browser cannot open the 3D view required by Livebook.',
+            old: 'This browser version is too old to run Livebook.',
+            load: 'Some files failed to download, possibly due to network issues.',
+            slow: 'Loading is taking longer than expected; still trying.',
+            def: 'Livebook could not be opened.',
+          },
+          tips: {
+            file: '<b>Extract the archive to your computer</b> and open the HTML file using a modern Chrome or Edge browser.',
+            retry: 'Check your network connection and click <b>Reload</b>. If the issue persists:',
+            wx: 'In WeChat: tap “···” at the top right and select <b>Open in Browser</b>.',
+            desktop: '<b>Best on desktop</b>: open livebook.derekfuture.club in modern Chrome or Edge.',
+            ios: 'iPhone / iPad: upgrade to iOS 15+ and use Safari or Chrome.',
+            android: 'Android: use Chrome or the built-in system browser.',
+          },
+          reload: 'Reload',
+          tell: 'Report issue',
+          closeLabel: 'Close',
+        },
+      };
+      function getFailMsgs() {
+        var lv = 'zh';
+        try {
+          var s = localStorage.getItem('livebook.lang');
+          if (s === 'ja' || s === 'en') lv = s;
+        } catch (e) {}
+        return L[lv] || L.zh;
+      }
       function guess(d) { d = String(d || ''); return /WebGL|webgl|context/.test(d) ? 'gl' : /SyntaxError|Unexpected|is not a function|is not defined|not supported/.test(d) ? 'old' : /fetch|import|module|Load|load|network|Network/.test(d) ? 'load' : 'gl'; }
       window.__lbFail = function (kind, detail) {
         kind = kind || guess(detail);
+        var M = getFailMsgs();
         var loader = document.getElementById('loader'), inLoader = loader && !/\bdone\b/.test(loader.className);
         if (shown && (shown.inLoader || !inLoader)) return; if (shown) shown.el.parentNode && shown.el.parentNode.removeChild(shown.el);
         var ua = navigator.userAgent, file = location.protocol === 'file:', wx = /MicroMessenger/i.test(ua);
         var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), android = /Android/i.test(ua), phone = ios || android;
-        var why = { gl: '这个浏览器打不开活页课本的 3D 画面。', old: '这个浏览器版本太旧，打不开活页课本。', load: '有些文件没下载下来，可能是网络不太好。', slow: '加载得有点久，可能是网络不太好，还在继续。' }[kind] || '活页课本没能打开。';
+        var why = M.why[kind] || M.why.def;
         var tips = [];
-        if (file) tips.push('把压缩包<b>解压到电脑上</b>，用新版的 Chrome 或 Edge 打开里面的“活页课本.html”，不要在聊天软件里直接预览。');
+        if (file) tips.push(M.tips.file);
         else {
-          if (kind === 'load' || kind === 'slow') tips.push('看看网络通不通，再点<b>“刷新再试”</b>。还是不行的话：');
-          if (wx) tips.push('在微信里：点右上角“···”，选<b>“在浏览器打开”</b>。');
-          tips.push('<b>电脑上使用更佳</b>：用新版的 Chrome 或 Edge 打开 livebook.derekfuture.club。');
-          if (ios || !phone) tips.push('iPhone、iPad：系统升级到 iOS 15 以上，用 Safari 或 Chrome。');
-          if (android || !phone) tips.push('安卓手机：用 Chrome 或手机自带的浏览器。');
+          if (kind === 'load' || kind === 'slow') tips.push(M.tips.retry);
+          if (wx) tips.push(M.tips.wx);
+          tips.push(M.tips.desktop);
+          if (ios || !phone) tips.push(M.tips.ios);
+          if (android || !phone) tips.push(M.tips.android);
         }
         var diag = JSON.stringify({ page: location.href.slice(0, 200), why: kind, browser: ua, viewport: innerWidth + 'x' + innerHeight + '@' + (window.devicePixelRatio || 1), error: String(detail || '').slice(0, 300) });
         var tell = FORM + '?prefill_' + encodeURIComponent('反馈来源') + '=' + encodeURIComponent('打不开：' + why) + '&hide_' + encodeURIComponent('反馈来源') + '=1&prefill_' + encodeURIComponent('诊断信息') + '=' + encodeURIComponent(diag) + '&hide_' + encodeURIComponent('诊断信息') + '=1';
         if (!document.getElementById('fail-css')) { var st = document.createElement('style'); st.id = 'fail-css'; st.textContent = css; document.head.appendChild(st); }
         var el = document.createElement('div'); el.className = 'fail-card' + (inLoader ? '' : ' float'); el.setAttribute('role', 'alert');
-        el.innerHTML = (inLoader ? '' : '<button class="x" aria-label="关上">×</button>') + '<h2>' + (kind === 'slow' ? '还在打开…' : inLoader ? '没能打开' : '有些内容没能打开') + '</h2><p class="why">' + why + '</p><ul><li>' + tips.join('</li><li>') + '</li></ul>'
-          + '<div class="acts"><button class="re">刷新再试</button><a class="tell" target="_blank" rel="noopener" href="' + tell + '">告诉我</a></div>';
+        el.innerHTML = (inLoader ? '' : '<button class="x" aria-label="' + M.closeLabel + '">×</button>') + '<h2>' + (kind === 'slow' ? M.title.slow : inLoader ? M.title.inLoader : M.title.float) + '</h2><p class="why">' + why + '</p><ul><li>' + tips.join('</li><li>') + '</li></ul>'
+          + '<div class="acts"><button class="re">' + M.reload + '</button><a class="tell" target="_blank" rel="noopener" href="' + tell + '">' + M.tell + '</a></div>';
         if (detail) { var sm = document.createElement('small'); sm.textContent = String(detail).slice(0, 200); el.appendChild(sm); }
         el.querySelector('.re').onclick = function () { location.reload(); };
         var x = el.querySelector('.x'); if (x) x.onclick = function () { el.parentNode && el.parentNode.removeChild(el); shown = null; };

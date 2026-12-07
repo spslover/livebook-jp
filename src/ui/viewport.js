@@ -1,3 +1,5 @@
+import { getLocal, setLocal, removeLocal } from './storage.js';
+
 // 所有投影和指针都用实际 CSS 像素。横屏手机只缩放纸卡和按钮。
 export const viewport = {
   get phone() { return phone; },
@@ -17,11 +19,9 @@ const phone = matchMedia('(pointer: coarse)').matches &&
 if (phone) {
   const key = 'livebook.phonescale', setting = new URLSearchParams(location.search).get('phonescale');
   let override = Number(setting);
-  try {
-    if (setting === 'auto') localStorage.removeItem(key);
-    else if (override >= 0.3 && override <= 1) localStorage.setItem(key, String(override));
-    else override = Number(localStorage.getItem(key));
-  } catch { /* 私密浏览也可以使用网址设置。 */ }
+  if (setting === 'auto') removeLocal(key);
+  else if (override >= 0.3 && override <= 1) setLocal(key, String(override));
+  else override = Number(getLocal(key));
   root.classList.add('phone');
   const fit = () => {
     width = Math.round(view?.width || innerWidth);

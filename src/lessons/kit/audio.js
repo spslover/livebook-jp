@@ -46,7 +46,10 @@ export class Tone {
   /** 整体音量（真空罩抽气、隔音墙这些“传播途中”的衰减用这个） */
   volume(v) { this.out.gain.setTargetAtTime(v, audio().currentTime, 0.05); }
   wave(buf = new Float32Array(this.analyser.fftSize)) { this.analyser.getFloatTimeDomainData(buf); return buf; }
-  stop() { try { this.osc.stop(); this.osc.disconnect(); this.analyser.disconnect(); } catch { /* 已经停了 */ } }
+  stop() {
+    try { this.osc.stop(); } catch { /* 已经停了 */ }
+    for (const n of [this.osc, this.g, this.out, this.analyser]) { try { n.disconnect(); } catch {} }
+  }
 }
 
 /** 噪声（无规则振动）。 */
@@ -71,7 +74,10 @@ export class Noise {
   on(v = true) { this.g.gain.setTargetAtTime(v ? this.level : 0, audio().currentTime, 0.04); }
   volume(v) { this.out.gain.setTargetAtTime(v, audio().currentTime, 0.05); }
   wave(buf = new Float32Array(this.analyser.fftSize)) { this.analyser.getFloatTimeDomainData(buf); return buf; }
-  stop() { try { this.src.stop(); this.src.disconnect(); this.analyser.disconnect(); } catch { /* */ } }
+  stop() {
+    try { this.src.stop(); } catch { /* 已经停了 */ }
+    for (const n of [this.src, this.g, this.out, this.analyser]) { try { n.disconnect(); } catch {} }
+  }
 }
 
 /** 闹钟铃声（一串快速的“叮”） */

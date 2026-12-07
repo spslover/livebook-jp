@@ -22,6 +22,24 @@ function newUuid() {
 function readProfile() {
   return getLocalJson(PROFILE_KEY, {});
 }
+function openModalDialog(dlg) {
+  if (typeof dlg.showModal === 'function') {
+    dlg.showModal();
+    return;
+  }
+  dlg.classList.add('fb-dialog-fallback');
+  dlg.setAttribute('open', '');
+  const onEsc = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dlg.close(); }
+  };
+  dlg.close = () => {
+    if (!dlg.hasAttribute('open')) return;
+    dlg.removeAttribute('open');
+    removeEventListener('keydown', onEsc, true);
+    dlg.dispatchEvent(new Event('close'));
+  };
+  addEventListener('keydown', onEsc, true);
+}
 
 export function openFeedback(context = {}) {
   if (document.querySelector('.fb-dialog')) return;
@@ -62,7 +80,7 @@ export function openFeedback(context = {}) {
       h('img',{src,alt:title}));
     lightbox.addEventListener('close',()=>lightbox.remove(),{once:true});
     lightbox.addEventListener('keydown',e=>e.stopPropagation());
-    document.body.append(lightbox); lightbox.showModal();
+    document.body.append(lightbox); openModalDialog(lightbox);
   }
   function renderImages() {
     preview.replaceChildren(...images.map((image,index)=>h('div',{class:'fb-image'},
@@ -188,5 +206,5 @@ export function openFeedback(context = {}) {
         h('div',{class:'fb-divider'}),attach),
       form),account);
   renderImages();
-  document.body.append(dialog); dialog.showModal(); message.focus({preventScroll:true});
+  document.body.append(dialog); openModalDialog(dialog); message.focus({preventScroll:true});
 }

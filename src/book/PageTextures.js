@@ -12,6 +12,8 @@ export class PageTextures {
     this.hi = new Map();          // 页序 -> 纹理（Map 的插入顺序当 LRU 用）
     this.pendingHi = new Set();
     this.listeners = new Set();
+    this._wanted = new Set();
+    this.disposed = false;
     this.blank = this._paper();
   }
 
@@ -42,13 +44,20 @@ export class PageTextures {
     let done = 0;
     const firstSet = new Set(first), firstDone = new Set();
     const worker = async () => {
-      while (order.length) {
+      while (order.length && !this.disposed) {
         const i = order.shift();
-        try { this.lo[i] = await this._load('lo', i); this._emit(i); } catch (e) { /* 缺页就用白纸 */ }
+        try {
+          const t = await this._load('lo', i);
+          if (this.disposed) { t.image?.close?.(); t.dispose(); return; }
+          this.lo[i] = t;
+          this._emit(i);
+        } catch (e) { /* 缺页就用白纸 */ }
         finally {
-          if (firstSet.has(i)) firstDone.add(i);
-          done++;
-          onProgress?.(done / this.count, firstSet.size > 0 && firstDone.size === firstSet.size);
+          if (!this.disposed) {
+            if (firstSet.has(i)) firstDone.add(i);
+            done++;
+            onProgress?.(done / this.count, firstSet.size > 0 && firstDone.size === firstSet.size);
+          }
         }
       }
     };
@@ -57,6 +66,8 @@ export class PageTextures {
 
   /** 请求高清页（当前摊开的页）。 */
   want(pages) {
+    if (this.disposed) return;
+    this._wanted = new Set(pages.filter((i) => i != null && i >= 0 && i < this.count));
     for (const i of pages) {
       if (i == null || i < 0 || i >= this.count) continue;
       if (this.hi.has(i)) {          // 刷新 LRU 顺序
@@ -67,13 +78,20 @@ export class PageTextures {
       this.pendingHi.add(i);
       this._load('hi', i).then((t) => {
         this.pendingHi.delete(i);
+        if (this.disposed) {
+          t.image?.close?.();
+          t.dispose();
+          return;
+        }
         this.hi.set(i, t);
-        while (this.hi.size > MAX_HI) {
-          const [old, ot] = this.hi.entries().next().value;
-          if (pages.includes(old)) break;
-          this.hi.delete(old);
-          ot.image?.close?.();
-          ot.dispose();
+        if (this.hi.size > MAX_HI) {
+          for (const [old, ot] of this.hi) {
+            if (this.hi.size <= MAX_HI) break;
+            if (old === i || this._wanted.has(old)) continue;
+            this.hi.delete(old);
+            ot.image?.close?.();
+            ot.dispose();
+          }
         }
         this._emit(i);
       }).catch(() => this.pendingHi.delete(i));
@@ -91,7 +109,14 @@ export class PageTextures {
   _emit(i) { for (const fn of this.listeners) fn(i); }
 
   dispose() {
-    for (const t of this.lo) if (t) { t.image?.close?.(); t.dispose(); }
+    this.disposed = true;
+    this.pendingHi.clear();
+    this.listeners.clear();
+    this._wanted.clear();
+    for (let i = 0; i < this.lo.length; i++) {
+      const t = this.lo[i];
+      if (t) { t.image?.close?.(); t.dispose(); this.lo[i] = null; }
+    }
     for (const t of this.hi.values()) { t.image?.close?.(); t.dispose(); }
     this.hi.clear();
     this.blank?.dispose();

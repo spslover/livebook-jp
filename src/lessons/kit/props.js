@@ -173,6 +173,7 @@ export function glowTexture() {
     gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = gr; g.fillRect(0, 0, W, H);
   });
+  _glow.userData.shared = true;
   return _glow;
 }
 

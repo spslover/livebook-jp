@@ -26,6 +26,7 @@ export function grain() {
   for (let i = 0; i < 5200; i++) { const v = 205 + Math.random() * 50; g.fillStyle = `rgba(${v},${v * 0.985},${v * 0.95},${0.1 + Math.random() * 0.2})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random(), 1 + Math.random()); }
   for (let i = 0; i < 70; i++) { g.strokeStyle = `rgba(150,140,120,${0.03 + Math.random() * 0.05})`; g.lineWidth = 0.6; const x = Math.random() * 256, y = Math.random() * 256, a = Math.random() * Math.PI; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 14, y + Math.sin(a) * 14); g.stroke(); }
   grainTex = new THREE.CanvasTexture(c); grainTex.wrapS = grainTex.wrapT = THREE.RepeatWrapping; grainTex.colorSpace = THREE.SRGBColorSpace; grainTex.anisotropy = 8;
+  grainTex.userData.shared = true;
   return grainTex;
 }
 
@@ -217,10 +218,16 @@ export function piece(parent, pts, { color = '#ffffff', back = '#f4f1e8', edge =
 }
 
 // ---------- 字：印在纸上、躺在纸面上的字 ----------
+const MAX_TEX_CACHE = 256;
 const texCache = new Map();
 function textTexture(text, { color, font, weight, px, italic, lineH = 1.25 }) {
   const key = [text, color, font, weight, px, italic].join('|');
-  if (texCache.has(key)) return texCache.get(key);
+  if (texCache.has(key)) {
+    const hit = texCache.get(key);
+    texCache.delete(key);
+    texCache.set(key, hit);
+    return hit;
+  }
   const lines = String(text).split('\n');
   const c = document.createElement('canvas'), g = c.getContext('2d');
   const f = `${italic ? 'italic ' : ''}${weight} ${px}px ${font}`;
@@ -230,7 +237,15 @@ function textTexture(text, { color, font, weight, px, italic, lineH = 1.25 }) {
   g.font = f; g.fillStyle = color; g.textBaseline = 'middle'; g.textAlign = 'center';
   lines.forEach((l, i) => g.fillText(l, w / 2, px * 0.15 + px * lineH * (i + 0.5)));
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  const r = { tex, w, h, px }; texCache.set(key, r); return r;
+  tex.userData.shared = true;
+  const r = { tex, w, h, px };
+  texCache.set(key, r);
+  if (texCache.size > MAX_TEX_CACHE) {
+    const [oldKey, oldVal] = texCache.entries().next().value;
+    texCache.delete(oldKey);
+    oldVal.tex.dispose();
+  }
+  return r;
 }
 /**
  * 躺在纸面上的字。h：一行字的高度（米）。math: true 用课本里字母的斜体；hand: true 用手写体（铅笔写的批注）。

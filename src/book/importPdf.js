@@ -100,8 +100,17 @@ export function mountImport({ content, manifest, source }) {
       }, true], ['关闭', hide, true]));
   };
   input.onchange = () => { const f = input.files?.[0]; input.value = ''; doImport(f); };
-  addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.items || [])].some((x) => x.kind === 'file')) e.preventDefault(); });
-  addEventListener('drop', (e) => { const f = [...(e.dataTransfer?.files || [])][0]; if (!f) return; e.preventDefault(); doImport(f); });
+  addEventListener('dragover', (e) => {
+    if (e.defaultPrevented || document.querySelector('dialog[open], .fb-dialog')) return;
+    if ([...(e.dataTransfer?.items || [])].some((x) => x.kind === 'file')) e.preventDefault();
+  });
+  addEventListener('drop', (e) => {
+    if (e.defaultPrevented || document.querySelector('dialog[open], .fb-dialog')) return;
+    const f = [...(e.dataTransfer?.files || [])][0];
+    if (!f) return;
+    e.preventDefault();
+    doImport(f);
+  });
   // 没导入、也没有本地书页（线上）：进书以后冒出来、闪几下；点过“不用了”就不再自动出现
   if (source.kind === 'placeholder' && !getLocal(QUIET)) {
     setTimeout(() => {

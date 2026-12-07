@@ -21,7 +21,7 @@ const PH = new THREE.Vector3(-0.17, H, -0.044), PE = new THREE.Vector3(-0.01, H,
 const CLOTH_Y = 0.014;
 
 let _sign = {};
-const signTex = (s) => (_sign[s] ||= canvasTex(64, 64, (g) => { g.fillStyle = s > 0 ? '#d23b2b' : '#2a62c9'; g.font = 'bold 56px sans-serif'; g.textAlign = 'center'; g.fillText(s > 0 ? '+' : '−', 32, 50); }));
+const signTex = (s) => (_sign[s] ||= Object.assign(canvasTex(64, 64, (g) => { g.fillStyle = s > 0 ? '#d23b2b' : '#2a62c9'; g.font = 'bold 56px sans-serif'; g.textAlign = 'center'; g.fillText(s > 0 ? '+' : '−', 32, 50); }), { userData: { shared: true } }));
 // 一组电荷记号（+ 或 −），沿一条线段排开
 function marks(n = 9, size = 0.009) {
   const g = new THREE.Group();

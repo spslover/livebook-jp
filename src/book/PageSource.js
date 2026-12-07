@@ -101,6 +101,22 @@ export class PdfSource {
   async text(i) { const p = await this.pdf.getPage(i + 1); const t = await p.getTextContent(); return t.items.map((x) => x.str).join(''); }
 }
 
+let grainTile = null;
+function paperGrainTile() {
+  if (grainTile) return grainTile;
+  const S = 128, c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fbf8f0'; g.fillRect(0, 0, S, S);
+  let seed = 49297; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  for (let n = 0; n < (S * S) / 48; n++) {
+    g.fillStyle = `rgba(120,100,70,${rnd() * 0.035})`;
+    g.fillRect(rnd() * S, rnd() * S, 1.5, 1.5);
+  }
+  grainTile = c;
+  return c;
+}
+
 // 占位页：不用课本的版面和文字，只保留页码、标题和活页的位置，书看起来是完整的
 class PlaceholderSource {
   constructor(base, manifest, spots) { this.kind = 'placeholder'; this.cover = new UrlSource(base); this.m = manifest; this.spots = spots; this.urls = new Map(); }
@@ -113,9 +129,9 @@ class PlaceholderSource {
     const H = HEIGHT[kind], [PW, PH] = this.m.pageSize, W = Math.round(H * PW / PH), k = H / PH;
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d');
-    g.fillStyle = '#fbf8f0'; g.fillRect(0, 0, W, H);
+    const pat = g.createPattern?.(paperGrainTile(), 'repeat');
+    g.fillStyle = pat || '#fbf8f0'; g.fillRect(0, 0, W, H);
     let seed = (i + 1) * 9301 + 49297; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-    for (let n = 0; n < W * H / 900; n++) { g.fillStyle = `rgba(120,100,70,${rnd() * 0.035})`; g.fillRect(rnd() * W, rnd() * H, 1.5 * k, 1.5 * k); }
     const odd = i % 2 === 1, printed = i - this.m.pageOffset;
     const [chap, sec] = this._titleOf(i);
     const mx = 48 * k, top = 54 * k, bottom = PH * k - 50 * k;

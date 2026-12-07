@@ -1,9 +1,9 @@
 import { viewport } from '../ui/viewport.js';
 import * as THREE from 'three';
 import { CSS3DRenderer } from 'three/examples/jsm/renderers/CSS3DRenderer.js';
-import { InkPost } from './InkPost.js';
 import { STYLE } from '../live/ink.js';
 import { rememberRuntimeError } from '../ui/runtimeErrors.js';
+import { getLocal, setLocal } from '../ui/storage.js';
 
 // 渲染器、灯光、书桌和相机。相机不直接设位置，而是追一个“机位”（目标点 + 方向 + 距离），
 // 换机位时平滑过去，鼠标移动时再加一点视差，让书像真的摆在桌上。
@@ -65,10 +65,45 @@ export class Stage {
       this.rig.pointer.set((e.clientX / viewport.width) * 2 - 1, (e.clientY / viewport.height) * 2 - 1);
     });
 
+    this._zero2 = new THREE.Vector2();
+    this._up = new THREE.Vector3(0, 1, 0);
+    this._target = new THREE.Vector3();
+    this._ray = new THREE.Raycaster();
+    this._plane = new THREE.Plane();
+    this._hit = new THREE.Vector3();
+    this._zoomDelta = new THREE.Vector3();
+    this._right = new THREE.Vector3();
+    this._camUp = new THREE.Vector3();
     this.updaters = new Set();
-    if (STYLE === 'ink') { this.post = new InkPost(this.renderer, this.scene, this.camera); document.body.classList.add('ink-style'); }
+    if (STYLE === 'ink') {
+      document.body.classList.add('ink-style');
+      import('./InkPost.js')
+        .then(({ InkPost }) => {
+          if (this._contextLost) return;
+          this.post = new InkPost(this.renderer, this.scene, this.camera);
+          this.post.setSize(viewport.width, viewport.height);
+        })
+        .catch((err) => rememberRuntimeError(err, 'inkpost'));
+    }
     this.timer = new THREE.Timer();
     this.timer.connect?.(document);
+    this._contextLost = false;
+    this._lostTimer = 0;
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this._contextLost = true;
+      rememberRuntimeError(new Error('WebGL context lost'), 'webgl');
+      clearTimeout(this._lostTimer);
+      this._lostTimer = setTimeout(() => {
+        if (this._contextLost) window.__lbFail?.('gl', 'WebGL context lost');
+      }, 2500);
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      clearTimeout(this._lostTimer);
+      this._lostTimer = 0;
+      this._contextLost = false;
+      this.resize();
+    });
     this.resize();
     addEventListener(viewport.phone ? 'phoneviewportresize' : 'resize', () => this.resize());
   }
@@ -93,11 +128,11 @@ export class Stage {
     };
     addEventListener('deviceorientation', on);          // 没有权限时收不到，不碍事
     if (typeof DeviceOrientationEvent.requestPermission !== 'function') return;
-    try { if (localStorage.getItem('livebook.tilt') === 'no') return; } catch { /* 隐私模式 */ }
+    if (getLocal('livebook.tilt') === 'no') return;
     const ask = () => {
       this.canvas.removeEventListener('touchend', ask);
       if (T.live) return;          // 已经收到了（安卓新版也有这个函数，但不用问）
-      DeviceOrientationEvent.requestPermission().then((r) => { if (r !== 'granted') try { localStorage.setItem('livebook.tilt', 'no'); } catch { /* 隐私模式 */ } }).catch(() => {});
+      DeviceOrientationEvent.requestPermission().then((r) => { if (r !== 'granted') setLocal('livebook.tilt', 'no'); }).catch(() => {});
     };
     this.canvas.addEventListener('touchend', ask);
   }
@@ -144,19 +179,19 @@ export class Stage {
     u.zoom = Math.max(this.zoomMin ?? 0.12, Math.min(2.6, u.zoom * f));          // zoomMin：凑近看某处时（比如钻进溶洞口）不让再往里拉，免得穿过岩壁
     // 以鼠标指着的地方为中心缩放：把目标点朝那里挪一点
     if (ndc) {
-      const ray = new THREE.Raycaster(); ray.setFromCamera(ndc, this.camera);
-      const target = this.rig.target.clone().add(u.pan);
+      const ray = this._ray; ray.setFromCamera(ndc, this.camera);
+      const target = this._target.copy(this.rig.target).add(u.pan);
       // 先找鼠标真正指着的东西；没有就用穿过当前目标点的水平面
       const obj = ray.intersectObjects(this.scene.children, true).find((h) => h.object.visible && h.object.isMesh);
-      const hit = obj ? obj.point : ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -target.y), new THREE.Vector3());
-      if (hit && hit.distanceTo(target) < 6) u.pan.addScaledVector(hit.clone().sub(target), 1 - u.zoom / before);
+      const hit = obj ? obj.point : ray.ray.intersectPlane(this._plane.set(this._up, -target.y), this._hit);
+      if (hit && hit.distanceTo(target) < 6) u.pan.addScaledVector(this._zoomDelta.copy(hit).sub(target), 1 - u.zoom / before);
       if (u.pan.length() > 3) u.pan.setLength(3);
     }
   }
   panBy(dx, dy) {
     const u = this.user, d = this.rig.cur.dist * u.cur.zoom;
-    const right = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
-    const up = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 1);
+    const right = this._right.setFromMatrixColumn(this.camera.matrixWorld, 0);
+    const up = this._camUp.setFromMatrixColumn(this.camera.matrixWorld, 1);
     const k = (d * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) * 2) / viewport.height;
     u.pan.addScaledVector(right, -dx * k).addScaledVector(up, dy * k);
     if (u.pan.length() > 3) u.pan.setLength(3);
@@ -226,7 +261,7 @@ export class Stage {
       r.cur.target.lerp(r.target, k);
       r.cur.dir.lerp(r.dir, k).normalize();
       r.cur.dist += (r.dist - r.cur.dist) * k;
-      r.parallax.lerp(this.calm ? new THREE.Vector2() : r.pointer, 1 - Math.exp(-dt * (this.calm ? 6 : this._tilt?.live ? 5 : 2)));      // calm：换场景前不跟着鼠标晃；跟着手机倾斜时跟得快一点（不然像飘着）
+      r.parallax.lerp(this.calm ? this._zero2 : r.pointer, 1 - Math.exp(-dt * (this.calm ? 6 : this._tilt?.live ? 5 : 2)));      // calm：换场景前不跟着鼠标晃；跟着手机倾斜时跟得快一点（不然像飘着）
 
       // 用户视角（平滑跟随）
       const u = this.user, uk = 1 - Math.exp(-dt * 10);
@@ -235,12 +270,12 @@ export class Stage {
       tmp.copy(r.cur.dir);
       // 鼠标视差：绕目标点轻轻转一点（用户在调视角时不加）
       const px = this._interacting ? 0 : 1;
-      tmp.applyAxisAngle(new THREE.Vector3(0, 1, 0), u.cur.yaw - r.parallax.x * 0.045 * px);
+      tmp.applyAxisAngle(this._up, u.cur.yaw - r.parallax.x * 0.045 * px);
       // 俯仰：限制在 4°~88° 之间
       const el = Math.asin(Math.max(-1, Math.min(1, tmp.y))), az = Math.atan2(tmp.x, tmp.z);
       const el2 = Math.max(r.minEl ?? 0.17, Math.min(1.53, el + u.cur.pitch + r.parallax.y * 0.03 * px * (r.minEl === 0 ? 0 : 1)));
       tmp.set(Math.sin(az) * Math.cos(el2), Math.sin(el2), Math.cos(az) * Math.cos(el2));
-      const target = r.cur.target.clone().add(u.cur.pan);
+      const target = this._target.copy(r.cur.target).add(u.cur.pan);
       this.camera.position.copy(target).addScaledVector(tmp, r.cur.dist * u.cur.zoom);
       this.camera.lookAt(target);
       // 面板占了屏幕一侧（或手机上的下半屏）时，用视口偏移把画面中心挪到空出来的那块
@@ -249,10 +284,12 @@ export class Stage {
       else if (this.camera.view?.enabled) this.camera.clearViewOffset();
 
       for (const fn of this.updaters) { try { fn(dt, this.timer.getElapsed()); } catch (err) { rememberRuntimeError(err, 'frame'); } }          // 一个更新出错，别的照常（活页照样收回、书照样翻）
-      try {
-        if (this.post) this.post.render(dt); else this.renderer.render(this.scene, this.camera);
-        if (this.cssScene.children.length) this.css.render(this.cssScene, this.camera);
-      } catch (err) { rememberRuntimeError(err, 'render'); }
+      if (!this._contextLost) {
+        try {
+          if (this.post) this.post.render(dt); else this.renderer.render(this.scene, this.camera);
+          if (this.cssScene.children.length) this.css.render(this.cssScene, this.camera);
+        } catch (err) { rememberRuntimeError(err, 'render'); }
+      }
     };
     requestAnimationFrame(loop);
   }

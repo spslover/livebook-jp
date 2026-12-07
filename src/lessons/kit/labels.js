@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { tTag, T } from '../../i18n/i18n.js';
 
+const MAX_CACHE = 256;
 const cache = new Map();
 // 字前面的小图标（24×24 的线稿，和字同色、同一圈白边）：一眼看出是哪种过程
 export const ICONS = {
@@ -34,10 +35,15 @@ export const ICONS = {
   moon: 'M15.5 3.5a8.5 8.5 0 1 0 5 12.8 7 7 0 0 1-5-12.8z',          // 月亮
 };
 /** 一张写着字的透明贴图（2 倍清晰度）；返回贴图和宽高比。icon：字前面加一个小图标（ICONS 里的名字） */
-export function textTex(rawText, { color = '#24304a', stroke = 'rgba(255,255,255,0.9)', weight = 600, px = 64, font = '"PingFang SC", "Songti SC", sans-serif', strokeW = 10, icon = null } = {}) {
+export function textTex(rawText, { color = '#24304a', stroke = 'rgba(255,255,255,0.9)', weight = 600, px = 64, font = '"PingFang SC", "Songti SC", sans-serif', strokeW = 10, icon = null, useCache = true } = {}) {
   const text = tTag(rawText);
   const key = [text, color, stroke, weight, px, font, strokeW, icon].join('|');
-  if (cache.has(key)) return cache.get(key);
+  if (useCache && cache.has(key)) {
+    const hit = cache.get(key);
+    cache.delete(key);
+    cache.set(key, hit);
+    return hit;
+  }
   const c = document.createElement('canvas'), g = c.getContext('2d'); g.font = `${weight} ${px}px ${font}`;
   const iw = icon ? px * 1.2 : 0, gap = icon && text ? px * 0.2 : 0, tw = text ? g.measureText(text).width : 0;
   const w = Math.ceil(iw + gap + tw) + strokeW * 2 + 8, h = Math.ceil(px * 1.35) + strokeW;
@@ -51,14 +57,24 @@ export function textTex(rawText, { color = '#24304a', stroke = 'rgba(255,255,255
   if (stroke) { g.strokeStyle = stroke; g.lineWidth = strokeW; g.strokeText(text, tx, h / 2); }
   g.fillStyle = color; g.fillText(text, tx, h / 2);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  const r = { tex, aspect: w / h }; cache.set(key, r); return r;
+  const r = { tex, aspect: w / h };
+  if (useCache) {
+    tex.userData.shared = true;
+    cache.set(key, r);
+    while (cache.size > MAX_CACHE) {
+      const [oldKey, oldVal] = cache.entries().next().value;
+      cache.delete(oldKey);
+      oldVal.tex.dispose();
+    }
+  }
+  return r;
 }
 const plane = (text, h, opt) => { const { tex, aspect } = textTex(text, opt); const m = new THREE.Mesh(new THREE.PlaneGeometry(h * aspect, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: opt.opacity ?? 0.8, polygonOffset: true, polygonOffsetFactor: -2 })); m.raycast = () => {}; m.renderOrder = 12; m.userData.qaSupport = true; return m; };
 /** 地名：平躺在地面上（y 是地面高度），rotY 可以让字顺着河、海岸转 */
 export function groundLabel(parent, text, { x = 0, y = 0, z = 0, h = 0.009, rotY = 0, color = '#2b3a4f', opacity = 0.75, stroke = 'rgba(255,255,255,0.55)' } = {}) {
   const m = plane(text, h, { color, opacity, stroke, strokeW: 6 }); m.rotation.set(-Math.PI / 2, 0, rotY); m.position.set(x, y + 0.0006, z); parent.add(m);
   m.show = (on) => { m.visible = on; return m; };
-  m.setText = (t) => { const { tex, aspect } = textTex(t, { color, stroke, strokeW: 6 }); m.material.map = tex; m.geometry.dispose(); m.geometry = new THREE.PlaneGeometry(h * aspect, h); };
+  m.setText = (t) => { const old = m.material.map; const { tex, aspect } = textTex(t, { color, stroke, strokeW: 6, useCache: false }); m.material.map = tex; m.material.needsUpdate = true; if (old && old !== tex && !old.userData?.shared) old.dispose(); m.geometry.dispose(); m.geometry = new THREE.PlaneGeometry(h * aspect, h); };
   return m;
 }
 /** 剖面上的字：贴在切开的那一面（朝 +z） */
@@ -73,7 +89,7 @@ export function airLabel(parent, text, { x = 0, y = 0, z = 0, h = 0.0075, color 
   s.setOn = (on, delay = 0) => { const u = s.userData, w = on ? 1 : u.dim; if (w > u.want && delay) u.hold = delay; u.want = w; return s; };          // delay：过一会儿再亮（几个过程按水走的顺序依次亮）
   s.show = (on) => s.setOn(on);          // 和 tag 一样的写法
   s.setColor = (c) => { s.userData.color = c; return s; };          // 换颜色（下一次 setText 生效），比如气压高红、低蓝
-  s.setText = (t, ic = s.userData.icon) => { s.userData.icon = ic; const r = textTex(t, { color: s.userData.color, icon: ic }); s.material.map = r.tex; s.scale.set(h * r.aspect, h, 1); return s; };
+  s.setText = (t, ic = s.userData.icon) => { s.userData.icon = ic; const old = s.material.map; const r = textTex(t, { color: s.userData.color, icon: ic, useCache: false }); s.material.map = r.tex; s.material.needsUpdate = true; if (old && old !== r.tex && !old.userData?.shared) old.dispose(); s.scale.set(h * r.aspect, h, 1); return s; };
   s.tick = (dt) => { const u = s.userData; if (u.hold > 0) { u.hold -= dt; return; } u.on += (u.want - u.on) * Math.min(1, dt * 4); s.material.opacity = u.on; s.center.y = 0.5 + (1 - u.on) * 0.15; s.visible = u.on > 0.03; };          // 亮起来时轻轻往上浮一点
   return s;
 }

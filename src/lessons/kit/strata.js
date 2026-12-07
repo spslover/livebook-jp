@@ -118,7 +118,7 @@ function toTextures(kind, { col, hgt }, strength) {
   gn.putImageData(nm, 0, 0);
   const map = new THREE.CanvasTexture(c), normalMap = new THREE.CanvasTexture(n);
   map.colorSpace = THREE.SRGBColorSpace;
-  for (const t of [map, normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
+  for (const t of [map, normalMap]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.userData.shared = true; }
   return { map, normalMap };
 }
 

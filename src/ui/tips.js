@@ -5,12 +5,13 @@
 // 纸条每样只出现一次（记在 localStorage），不挡操作，点一下或过几秒自己收起。
 // 自动化测试和录屏（navigator.webdriver）里不出现，免得进截图、动图；地址栏加 ?tips=1 强制出现（看样子用）。
 import { h } from './Panel.js';
+import { getLocal, setLocal } from './storage.js';
 
 const forced = /[?&]tips=1\b/.test(location.search);
 const KEY = (k) => `livebook.tip.${k}`;
 export const tipsOn = () => forced || !navigator.webdriver;
-export const seen = (k) => { if (forced) return false; try { return localStorage.getItem(KEY(k)) === '1'; } catch { return true; } };
-export const markSeen = (k) => { try { localStorage.setItem(KEY(k), '1'); } catch { /* 隐私模式：下次再说 */ } };
+export const seen = (k) => !forced && getLocal(KEY(k)) === '1';
+export const markSeen = (k) => { setLocal(KEY(k), '1'); };
 export const touchFirst = () => matchMedia('(pointer: coarse)').matches;
 const small = () => innerWidth <= 760;
 const lessonTouchTip = '单指拖空白处转视角，按住器材就能拿。双指平移，捏合缩放。';

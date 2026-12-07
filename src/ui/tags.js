@@ -6,7 +6,9 @@ import * as THREE from 'three';
 const tags = new Set();
 const v = new THREE.Vector3();
 const mouse = { x: -1e4, y: -1e4 };
+let sizeVer = 0;
 addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; });
+addEventListener('resize', () => { sizeVer++; });
 
 export function tag(text, cls = '', onClick) {
   const el = document.createElement('div');
@@ -16,11 +18,12 @@ export function tag(text, cls = '', onClick) {
   document.body.appendChild(el);
   const t = {
     el, pos: new THREE.Vector3(), obj: null, visible: true,
+    _ver: -1, _w: 0, _h: 0, _vis: null, _xform: '',
     at(x, y, z) { if (x.isVector3) this.pos.copy(x); else this.pos.set(x, y, z); return this; },
     follow(obj, offset = new THREE.Vector3()) { this.obj = obj; this.offset = offset; return this; },
     /** 钉在 obj 的局部坐标 (x, y, z) 上，每帧跟着 obj 走。 */
     loc(obj, x, y, z) { this.obj = obj; (this.offset ||= new THREE.Vector3()).set(x, y, z); return this; },
-    text(s) { if (el._t !== s) { el.innerHTML = tTag(s); el._t = s; } return this; },
+    text(s) { if (el._t !== s) { el.innerHTML = tTag(s); el._t = s; t._ver = -1; } return this; },
     show(on) { this.visible = on; return this; },
     remove() { el.remove(); tags.delete(t); },
   };
@@ -35,32 +38,70 @@ export function tagFocus(target, depth) { focus = target ? { target: target.clon
 export function updateTags(camera) {
   const w = viewport.width / viewport.scale, h = viewport.height / viewport.scale;
   const fd = focus && camera.position.distanceTo(focus.target) + focus.depth;
-  const crowd = [], pinned = [];
+  const hideC = hideCards(), mx = mouse.x / viewport.scale, my = mouse.y / viewport.scale;
+  const toHide = [], direct = [], conds = [], pinned = [];
+
+  // 1. 纯数学计算可见性与投影位置
   for (const t of tags) {
     if (t.obj) { v.copy(t.offset); t.obj.localToWorld(v); } else v.copy(t.pos);
     let vis = t.visible && (!t.obj || isShown(t.obj));
     if (focus && camera.position.distanceTo(v) > fd) vis = false;
     v.project(camera);
     if (v.z > 1) vis = false;
+    if (!vis) { toHide.push(t); continue; }
+    const x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h;
+    const isCond = t.el.classList.contains('cond');
+    if (isCond && hideC && Math.hypot(x - mx, y - my) > 70) { toHide.push(t); continue; }
+    if (isCond) conds.push({ t, x, y });
+    else direct.push({ t, x, y, mwGo: t.el.classList.contains('mw-go') });
+  }
+
+  // 2. 批量测量未缓存的 DOM 尺寸（所有写入前集中读取，消除帧内回流抖动）
+  const measure = (item) => {
+    const { t } = item;
+    if (t._ver !== sizeVer || !t._w) {
+      t._w = t.el.offsetWidth + 8;
+      t._h = t.el.offsetHeight + 6;
+      t._ver = sizeVer;
+    }
+    return { w: t._w, h: t._h };
+  };
+  let panelLeft = 10;
+  if (conds.length) {
+    for (const c of conds) Object.assign(c, measure(c));
+    for (const d of direct) if (d.mwGo) { const s = measure(d); pinned.push({ x: d.x, y: d.y, w: s.w, h: s.h }); }
+    const panel = w > 760 ? document.getElementById('panel') : null;
+    if (panel && !panel.hidden && !panel.classList.contains('folded')) {
+      panelLeft = panel.getBoundingClientRect().right / viewport.scale + 10;
+    }
+  }
+
+  // 3. 纯 JS 避让排版后批量写样式（仅变更时写 DOM）
+  const setVis = (t, vis) => {
+    if (t._vis === vis) return;
+    t._vis = vis;
     t.el.style.opacity = vis ? '' : '0';
     t.el.style.pointerEvents = vis ? '' : 'none';
-    if (!vis) { t._p = null; continue; }
-    const x = ((v.x + 1) / 2) * w, y = ((1 - v.y) / 2) * h;
-    // 卡片：在物体旁边固定的几十像素处（t.px = [dx, dy]），不随镜头远近飘远
-    // 卡片被关掉（纯净操作）：鼠标停到那件东西附近时，它的卡片才浮出来
-    if (t.el.classList.contains('cond') && hideCards() && Math.hypot(x - mouse.x / viewport.scale, y - mouse.y / viewport.scale) > 70) { t.el.style.opacity = '0'; t.el.style.pointerEvents = 'none'; t._p = null; continue; }
-    if (t.el.classList.contains('cond')) { const [dx, dy] = t.px || [0, 0]; crowd.push({ t, x: x + dx, y: y + dy, w: t.el.offsetWidth + 8, h: t.el.offsetHeight + 6 }); continue; }
-    t.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
-    if (t.el.classList.contains('mw-go')) pinned.push({ x, y, w: t.el.offsetWidth + 8, h: t.el.offsetHeight + 6 });
+  };
+  for (const t of toHide) { setVis(t, false); t._p = null; }
+  for (const d of direct) {
+    setVis(d.t, true);
+    const xf = `translate(${d.x}px, ${d.y}px) translate(-50%, -50%)`;
+    if (d.t._xform !== xf) { d.t._xform = xf; d.t.el.style.transform = xf; }
   }
-  if (crowd.length) layoutCards(crowd, w, h, pinned);
+  if (conds.length) {
+    const crowd = conds.map((c) => {
+      const [dx, dy] = c.t.px || [0, 0];
+      return { t: c.t, x: c.x + dx, y: c.y + dy, w: c.w, h: c.h };
+    });
+    layoutCards(crowd, w, h, pinned, panelLeft);
+    for (const c of crowd) setVis(c.t, true);
+  }
 }
 
 // 卡片（.cond）就放在物体旁边，互相让开：几轮两两推开（沿重叠少的方向），收进画面里，再平滑地挪过去，不会一帧一跳
 // pinned：钉在原地的按钮（“钻进…看”）：卡片整张让开，不压住它们
-function layoutCards(crowd, w, h, pinned = []) {
-  const panel = document.getElementById('panel');
-  const left = (panel && !panel.hidden && !panel.classList.contains('folded') && w > 760 ? panel.getBoundingClientRect().right / viewport.scale : 0) + 10;
+function layoutCards(crowd, w, h, pinned = [], left = 10) {
   const right = w - 64, top = 58, bottom = h - 92;            // 右边留给视角按钮，下边留给步骤栏
   for (let it = 0; it < 8; it++) {
     for (let i = 0; i < crowd.length; i++) for (let j = i + 1; j < crowd.length; j++) {
@@ -80,7 +121,8 @@ function layoutCards(crowd, w, h, pinned = []) {
   for (const c of crowd) {
     const p = c.t._p || (c.t._p = { x: c.x, y: c.y });
     p.x += (c.x - p.x) * 0.25; p.y += (c.y - p.y) * 0.25;
-    c.t.el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`;
+    const xf = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`;
+    if (c.t._xform !== xf) { c.t._xform = xf; c.t.el.style.transform = xf; }
   }
 }
 

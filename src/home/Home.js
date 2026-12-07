@@ -20,7 +20,8 @@ import { offlineButton } from './offlinePack.js';
 import { FEATURES } from '../features.js';
 import { stamps, h } from '../ui/Panel.js';
 import { T } from '../i18n/i18n.js';
-import { getLocalJson } from '../ui/storage.js';
+import { getLocalJson, setSession, takeSession, takeSessionJson } from '../ui/storage.js';
+import { rememberRuntimeError } from '../ui/runtimeErrors.js';
 import { tag, updateTags } from '../ui/tags.js';
 import { progress, bookmark } from './progress.js';
 import { paint, inked, hull, glassEdge } from '../live/ink.js';
@@ -318,18 +319,23 @@ export async function bootHome(stage, { enterBook = null, enterWorld = null } = 
   // 地球仪飞到位：截一张图盖着（和地理世界一打开的画面叠在一起），收走书桌，在这个舞台上搭地理世界；地理世界的地球贴图好了就揭开（window.__dropSnap）
   function toWorld(L) {
     const url = `?subject=dili&focus=${L.focus}`, shot = stage.snapshot();
-    if (!enterWorld) { try { sessionStorage.setItem('livebook.snap', shot); } catch { /* 存不下就直接换 */ } location.href = url; return; }
+    if (!enterWorld) { setSession('livebook.snap', shot); location.href = url; return; }
     const img = document.createElement('img'); img.className = 'inpage-snap'; img.src = shot; document.body.append(img);
     const C = earthCircle(), orbit = document.createElement('div'); orbit.className = 'inpage-orbit';          // 地球外面一道转着的金色轨道光：正在进去，不是卡住了
     Object.assign(orbit.style, { left: `${C.cx}px`, top: `${C.cy}px`, width: `${C.r * 2.5}px`, height: `${C.r * 2.5}px` }); document.body.append(orbit); setTimeout(() => orbit.classList.add("on"), 60);
-    window.__dropSnap = () => { window.__dropSnap = () => {}; img.classList.add('out'); orbit.classList.add('out'); setTimeout(() => { img.remove(); orbit.remove(); }, 360); };
+    const dropTimer = setTimeout(() => window.__dropSnap(), 6000);
+    window.__dropSnap = () => { clearTimeout(dropTimer); window.__dropSnap = () => {}; img.classList.add('out'); orbit.classList.add('out'); setTimeout(() => { img.remove(); orbit.remove(); }, 360); };
     img.decode().catch(() => {}).then(() => {          // 截图真的盖上了，再收书桌（不然中间会露出一帧空舞台）
       history.pushState(null, '', url);
       ac.abort(); ui.remove(); for (const t of slips.values()) t.remove(); stage.updaters.delete(tick); mood.dispose();
       document.body.classList.remove('mood', 'home'); document.documentElement.classList.remove('to-home');
       if (L.ball) { stage.scene.remove(L.ball.o); disposeTree(L.ball.o); }
       stage.scene.remove(group); disposeTree(group);
-      enterWorld(L.focus, { settle: WORLD_SETTLE });
+      Promise.resolve(enterWorld(L.focus, { settle: WORLD_SETTLE })).catch((err) => {
+        window.__dropSnap();
+        rememberRuntimeError(err, 'enterWorld');
+        window.__lbFail?.('load', err?.message || String(err));
+      });
     });
   }
 
@@ -342,7 +348,12 @@ export async function bootHome(stage, { enterBook = null, enterWorld = null } = 
     for (const o of [...group.children]) if (o !== g) { group.remove(o); disposeTree(o); }          // 各科的纸、书、那几件东西都在镜头外面了：先收走；拿下来的这本留着，等书里那本书的封面画好了再收
     document.body.classList.remove('home'); document.body.classList.add('book-enter');
     document.documentElement.classList.remove('to-home');        // 从书里回到首页时 index.html 加的（藏起书里的按钮）：不去掉的话，再拿一本书进来，顶栏的目录、活页和翻页条都不见了
-    enterBook(u.id, () => { stage.scene.remove(group); disposeTree(g); });
+    Promise.resolve(enterBook(u.id, () => { stage.scene.remove(group); disposeTree(g); })).catch((err) => {
+      stage.scene.remove(group);
+      disposeTree(g);
+      rememberRuntimeError(err, 'enterBook');
+      window.__lbFail?.('load', err?.message || String(err));
+    });
   }
 
   // ---- 指针 ----
@@ -381,11 +392,9 @@ export async function bootHome(stage, { enterBook = null, enterWorld = null } = 
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && open && !leaving && !document.getElementById('overview')) closeFan(); }, on);
 
   // ---- 从书里回来（点了“‹ 书架”）：那本书先在书桌中间，揭开盖着的截图以后回到摊开的那一排里 ----
-  let backFrom = null;
-  try { backFrom = sessionStorage.getItem('livebook.homeFrom'); sessionStorage.removeItem('livebook.homeFrom'); } catch { /* 隐私模式 */ }
+  const backFrom = takeSession('livebook.homeFrom');
   const ret = items.find((g) => g.userData.id === backFrom);
-  let fromWorld = null;
-  try { fromWorld = JSON.parse(sessionStorage.getItem('livebook.homeFromWorld') || 'null'); sessionStorage.removeItem('livebook.homeFromWorld'); } catch { /* 隐私模式 */ }
+  const fromWorld = takeSessionJson('livebook.homeFromWorld');
   let waitCover = null, landing = null;
   if (ret) {
     const u = ret.userData, s = u.s;

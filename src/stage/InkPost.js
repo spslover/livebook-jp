@@ -101,16 +101,19 @@ export class InkPost {
       if (o.isLine || o.isLineSegments || o.isSprite || o.isPoints || o.userData.noInk || (m && !Array.isArray(m) && (m.blending === THREE.AdditiveBlending || m.opacity < 0.12 || m.side === THREE.BackSide)) || (m && m.isShaderMaterial)) { o.visible = false; hidden.push(o); }
     });
     const bg = scene.background, fog = scene.fog;
-    scene.background = null; scene.fog = null;
-    scene.overrideMaterial = this.normalMat;
-    renderer.setRenderTarget(this.normalTarget);
-    renderer.setClearColor(0x8080ff, 1);
-    renderer.clear();
-    renderer.render(scene, camera);
-    renderer.setRenderTarget(null);
-    scene.overrideMaterial = null;
-    scene.background = bg; scene.fog = fog;
-    for (const o of hidden) o.visible = true;
+    try {
+      scene.background = null; scene.fog = null;
+      scene.overrideMaterial = this.normalMat;
+      renderer.setRenderTarget(this.normalTarget);
+      renderer.setClearColor(0x8080ff, 1);
+      renderer.clear();
+      renderer.render(scene, camera);
+    } finally {
+      renderer.setRenderTarget(null);
+      scene.overrideMaterial = null;
+      scene.background = bg; scene.fog = fog;
+      for (const o of hidden) o.visible = true;
+    }
     this.inkPass.uniforms.near.value = camera.near;
     this.inkPass.uniforms.far.value = camera.far;
     this.composer.render(dt);

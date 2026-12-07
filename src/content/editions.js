@@ -22,10 +22,18 @@ export const EDITIONS = {
   'huaxue-hsx1': { name: '普通高中教科书·化学 选择性必修1 化学反应原理', press: PEP, rev: '依据《普通高中化学课程标准（2017 年版）》编写', year: '2019 年版（2019 年经国家教材委员会专家委员会审核通过）', short: '2019 年版', pages: 139, isbn: '', url: '', login: false },
   'huaxue-hsx2': { name: '普通高中教科书·化学 选择性必修2 物质结构与性质', press: PEP, rev: '依据《普通高中化学课程标准（2017 年版）》编写', year: '2019 年版（2019 年经国家教材委员会专家委员会审核通过）', short: '2019 年版', pages: 115, isbn: '', url: '', login: false },
   'huaxue-hsx3': { name: '普通高中教科书·化学 选择性必修3 有机化学基础', press: PEP, rev: '依据《普通高中化学课程标准（2017 年版）》编写', year: '2019 年版（2019 年经国家教材委员会专家委员会审核通过）', short: '2019 年版', pages: 163, isbn: '', url: '', login: false },
+  'dili-7s': { name: '义务教育教科书·地理 七年级 上册', press: PEP, rev: REV, year: YEAR, short: '2024 年版', pages: 129, isbn: '', url: '', login: false },
+  'dili-8s': { name: '义务教育教科书·地理 八年级 上册', press: PEP, rev: REV, year: YEAR, short: '2024 年版', pages: 133, isbn: '', url: '', login: false },
+  'dili-8x': { name: '义务教育教科书·地理 八年级 下册', press: PEP, rev: REV, year: YEAR, short: '2024 年版', pages: 118, isbn: '', url: '', login: false },
   'dili-bx2': { name: '普通高中教科书·地理 必修 第二册', press: PEP, rev: '依据《普通高中地理课程标准（2017 年版）》编写', year: '2019 年版', short: '2019 年版', pages: 134, isbn: '', url: '', login: false },
   'dili-bx1': { name: '普通高中教科书·地理 必修 第一册', press: PEP, rev: '依据《普通高中地理课程标准（2017 年版）》编写', year: '2019 年版', short: '2019 年版', pages: 134, isbn: '', url: '', login: false },
   'dili-xb1': { name: '普通高中教科书·地理 选择性必修1 自然地理基础', press: PEP, rev: '依据《普通高中地理课程标准（2017 年版）》编写', year: '2019 年版（2019 年经国家教材委员会专家委员会审核通过）', short: '2019 年版', pages: 106, isbn: '', url: '', login: false },
   'dili-xb2': { name: '普通高中教科书·地理 选择性必修2 区域发展', press: PEP, rev: '依据《普通高中地理课程标准（2017 年版）》编写', year: '2019 年版（2019 年经国家教材委员会专家委员会审核通过）', short: '2019 年版', pages: 102, isbn: '', url: '', login: false },
+  'shuxue-7s': { name: '义务教育教科书·数学 七年级 上册', press: PEP, rev: REV, year: YEAR, short: '2024 年版', pages: 202, isbn: '', url: '', login: false },
+  'shuxue-7x': { name: '义务教育教科书·数学 七年级 下册', press: PEP, rev: REV, year: YEAR, short: '2024 年版', pages: 202, isbn: '', url: '', login: false },
+  'shuxue-8s': { name: '义务教育教科书·数学 八年级 上册', press: PEP, rev: REV, year: YEAR, short: '2024 年版', pages: 182, isbn: '', url: '', login: false },
+  'shuxue-8x': { name: '义务教育教科书·数学 八年级 下册', press: PEP, rev: REV, year: YEAR, short: '2024 年版', pages: 206, isbn: '', url: '', login: false },
+  'shuxue-9s': { name: '义务教育教科书·数学 九年级 上册', press: PEP, rev: REV, year: YEAR, short: '2024 年版', pages: 186, isbn: '', url: '', login: false },
 };
 
 /** 导入提示、下载离线版里写的书名：人教版《物理 八年级下册》 */

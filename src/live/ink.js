@@ -12,6 +12,7 @@ const ramp = (() => {
   const t = new THREE.DataTexture(data, data.length, 1, THREE.RedFormat);
   t.minFilter = t.magFilter = THREE.NearestFilter;
   t.needsUpdate = true;
+  t.userData.shared = true;
   return t;
 })();
 
@@ -208,9 +209,34 @@ export function labBase(w, d, t = 0.008) {
   return g;
 }
 
+const TEX_SLOTS = [
+  'map', 'alphaMap', 'aoMap', 'bumpMap', 'displacementMap', 'emissiveMap', 'envMap',
+  'lightMap', 'metalnessMap', 'normalMap', 'roughnessMap', 'specularMap',
+  'specularIntensityMap', 'specularColorMap', 'clearcoatMap', 'clearcoatNormalMap',
+  'clearcoatRoughnessMap', 'sheenColorMap', 'sheenRoughnessMap', 'transmissionMap',
+  'thicknessMap', 'gradientMap',
+];
+
 export function disposeTree(root) {
+  const seenTex = new Set();
+  const disposeTex = (t) => {
+    if (!t || !t.isTexture || t.userData?.shared || seenTex.has(t)) return;
+    seenTex.add(t);
+    t.dispose();
+  };
   root.traverse((o) => {
     o.geometry?.dispose();
-    for (const m of [o.material].flat()) if (m && !shared.has(m)) m.dispose();
+    for (const m of [o.material].flat()) {
+      if (!m || shared.has(m)) continue;
+      for (const slot of TEX_SLOTS) disposeTex(m[slot]);
+      if (m.uniforms) {
+        for (const u of Object.values(m.uniforms)) {
+          const val = u?.value;
+          if (Array.isArray(val)) for (const v of val) disposeTex(v);
+          else disposeTex(val);
+        }
+      }
+      m.dispose();
+    }
   });
 }
