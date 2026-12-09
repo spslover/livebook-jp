@@ -1,0 +1,69 @@
+{
+	auto_https off
+}
+
+:{$PORT:8080} {
+	root * /srv
+	encode gzip zstd
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "SAMEORIGIN"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+
+	@offline_physics path /offline-physics.zip
+	header @offline_physics {
+		Content-Disposition `attachment; filename="livebook-offline-physics.zip"; filename*=UTF-8''%E6%B4%BB%E9%A1%B5%E8%AF%BE%E6%9C%AC%EF%BC%88%E7%89%A9%E7%90%86%E7%A6%BB%E7%BA%BF%E7%89%88%EF%BC%89.zip`
+		Cache-Control "public, max-age=0, must-revalidate"
+	}
+
+	@offline_chemistry path /offline-chemistry.zip
+	header @offline_chemistry {
+		Content-Disposition `attachment; filename="livebook-offline-chemistry.zip"; filename*=UTF-8''%E6%B4%BB%E9%A1%B5%E8%AF%BE%E6%9C%AC%EF%BC%88%E5%8C%96%E5%AD%A6%E7%A6%BB%E7%BA%BF%E7%89%88%EF%BC%89.zip`
+		Cache-Control "public, max-age=0, must-revalidate"
+	}
+
+	@offline_geography path /offline-geography.zip
+	header @offline_geography {
+		Content-Disposition `attachment; filename="livebook-offline-geography.zip"; filename*=UTF-8''%E6%B4%BB%E9%A1%B5%E8%AF%BE%E6%9C%AC%EF%BC%88%E5%9C%B0%E7%90%86%E7%A6%BB%E7%BA%BF%E7%89%88%EF%BC%89.zip`
+		Cache-Control "public, max-age=0, must-revalidate"
+	}
+
+	@offline_math path /offline-math.zip
+	header @offline_math {
+		Content-Disposition `attachment; filename="livebook-offline-math.zip"; filename*=UTF-8''%E6%B4%BB%E9%A1%B5%E8%AF%BE%E6%9C%AC%EF%BC%88%E6%95%B0%E5%AD%A6%E7%A6%BB%E7%BA%BF%E7%89%88%EF%BC%89.zip`
+		Cache-Control "public, max-age=0, must-revalidate"
+	}
+
+	@nocache path / /index.html /release.json /physics/* /chemistry/* /geography/* /math/* /offline-*.html
+	header @nocache Cache-Control "public, max-age=0, must-revalidate"
+
+	handle /assets/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle /books/* {
+		header Cache-Control "public, max-age=86400, stale-while-revalidate=604800"
+		file_server
+	}
+
+	handle /pdfjs/* {
+		file_server
+	}
+
+	handle /brand/* {
+		file_server
+	}
+
+	handle /offline-* {
+		file_server
+	}
+
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
+}

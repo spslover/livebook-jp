@@ -69,7 +69,8 @@ export function offlineData(on, bookIds) {
       for (const [bid, b] of Object.entries(selected)) {
         const dir = `public${b.base}`;          // public/books/<id>/
         books[bid] = JSON.parse(fs.readFileSync(`${dir}book.json`, 'utf8'));
-        files[`${b.base}hi/000.jpg`] = `data:image/jpeg;base64,${coverB64(`${dir}hi/000.jpg`)}`;          // 只要封面（大图缩一下）；小图（lo）不另放，下面直接指到这一张
+        const coverPath = `${dir}hi/000.jpg`;
+        if (fs.existsSync(coverPath)) files[`${b.base}hi/000.jpg`] = `data:image/jpeg;base64,${coverB64(coverPath)}`;          // 只要封面（大图缩一下）；小图（lo）不另放，下面直接指到这一张
       }
       for (const f of fs.readdirSync('public/brand')) {
         const ext = f.split('.').pop().toLowerCase();
